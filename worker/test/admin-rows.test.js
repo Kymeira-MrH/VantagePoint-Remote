@@ -31,3 +31,11 @@ test('sessions not yet reported are kept as "waiting" rows, online first', () =>
   ], NOW);
   assert.deepEqual(rows.map((r) => [r.token, r.state]), [['o', 'online'], ['w', 'waiting'], ['s', 'closed']]);
 });
+
+test('a kept (installed) client that stopped reporting is "installed", not "closed", and sorts before closed', () => {
+  const rows = groupAsking([
+    { token: 'k', mode: 'keep', rustdeskId: '1', lastSeen: NOW - 600_000 },
+    { token: 's', mode: 'once', rustdeskId: '2', lastSeen: NOW - 600_000 },
+  ], NOW);
+  assert.deepEqual(rows.map((r) => [r.token, r.state]), [['k', 'installed'], ['s', 'closed']]);
+});
