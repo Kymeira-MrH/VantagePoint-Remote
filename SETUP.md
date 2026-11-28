@@ -79,6 +79,12 @@ and the panel drops down from the top right:
 
 If your header is taller or shorter than 80 px, add `data-top="72px"` (your header height) to the script line.
 
+Floating at the top right instead (just under your menu bar): `data-position="top-right" data-top="88px"`.
+
+**Button not showing?** If your website has a Content Security Policy (a security header, e.g. in
+`vercel.json`, `_headers` or your host's settings), add your VP Remote address to **script-src** and
+**connect-src**, e.g. `https://remote.yourbusiness.co.uk`. Otherwise the browser silently blocks the box.
+
 ## 6. Test it
 1. On your PC: open your admin page, click **New code**.
 2. On a second Windows PC (or ask a friend): open your website, click **Remote support**, type the code,
