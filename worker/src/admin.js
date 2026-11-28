@@ -54,6 +54,10 @@ async function route(request, deps) {
     const lines = typeof hub.log === 'function' ? hub.log() : [];
     return json(200, [...lines].reverse().slice(0, LOG_SHOWN));
   }
+  const fin = /^\/api\/sessions\/([A-Za-z0-9_-]{22})\/done$/.exec(path);
+  if (method === 'POST' && fin) {
+    return hub.sessions.done(fin[1]) ? new Response(null, { status: 204 }) : json(404, { error: 'Not found' });
+  }
   const del = SESSION_RE.exec(path);
   if (method === 'DELETE' && del) {
     return hub.sessions.remove(del[1]) ? new Response(null, { status: 204 }) : json(404, { error: 'Not found' });

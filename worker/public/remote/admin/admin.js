@@ -82,7 +82,7 @@
 
   function stateText(s) {
     if (s.state === 'online') return ['Online · ready to connect', 'live'];
-    if (s.state === 'installed') return ['Not reporting · if RustDesk is installed there, Connect works (they click Accept)', 'stale'];
+    if (s.state === 'installed') return ['Asking for help · RustDesk installed on their PC: click Connect, they click Accept', 'live'];
     if (s.state === 'waiting') return ['Waiting for RustDesk to open on their PC…', 'stale'];
     return [`RustDesk is closed on their PC (${ago(s.lastSeen)}) · ask them to open it`, 'stale'];
   }
@@ -103,6 +103,15 @@
       item(b('"ID does not exist"'), '? Your RustDesk uses another server. In RustDesk: ', b('≡ → Settings → Network → ID/Relay server'), ', clear every box, OK.'),
     );
     box.hidden = false;
+  }
+
+  async function finish(tokens) {
+    try {
+      for (const t of tokens) await api(`/sessions/${t}/done`, { method: 'POST' }).catch(() => {});
+      $('connectHelp').hidden = true;
+      refresh();
+      refreshLog();
+    } catch (e) { showError(e.message); }
   }
 
   async function removeTokens(tokens, label) {
@@ -129,15 +138,18 @@
       a.addEventListener('click', () => showConnectHelp(s));
       actions.append(a);
     }
-    const x = el('button', 'btn', kept ? 'Remove' : 'Dismiss');
+    const x = el('button', 'btn', kept ? 'Remove' : 'Done');
     x.type = 'button';
-    x.addEventListener('click', () => removeTokens(kept ? [s.token] : (s.tokens || [s.token]), s.hostname || 'this client'));
+    x.title = kept ? 'Remove this client from your list' : 'Finished helping: end this session';
+    x.addEventListener('click', () => (kept
+      ? removeTokens([s.token], s.hostname || 'this client')
+      : finish(s.tokens || [s.token])));
     actions.append(x);
     li.append(main, actions);
     return li;
   }
 
-  const EVENT_TEXT = { created: 'code used', 'first-report': 'connected', asked: 'asked for help again', removed: 'removed', expired: 'session ended' };
+  const EVENT_TEXT = { created: 'code used', 'first-report': 'connected', asked: 'asked for help', done: 'session finished', identified: 'ID entered by client', removed: 'removed', expired: 'session ended' };
 
   async function refreshLog() {
     try {

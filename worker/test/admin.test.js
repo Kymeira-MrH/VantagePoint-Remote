@@ -131,3 +131,12 @@ test('no password and no Access emails: the admin page stays locked', async () =
   const { call } = setup({ env, email: 'admin' });
   assert.equal((await call('/remote/admin/api/sessions')).status, 403);
 });
+
+test('Done ends a request for help', async () => {
+  const { hub, call } = setup();
+  const s = hub.sessions.create('keep');
+  const res = await call(`/remote/admin/api/sessions/${s.token}/done`, { method: 'POST' });
+  assert.equal(res.status, 204);
+  assert.equal(hub.sessions.list({ askingOnly: true }).length, 0);
+  assert.ok(hub.sessions.get(s.token));
+});

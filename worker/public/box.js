@@ -228,16 +228,17 @@
       let res;
       let body = {};
       try {
-        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode: 'keep', lastToken: last.get() || undefined }) });
+        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode: 'keep', keepToken: keep.get() || undefined, lastToken: last.get() || undefined }) });
         body = await res.json().catch(() => ({}));
       } catch {
         return renderForm(`Can't reach remote support right now. Please ring ${name()}.`);
       }
-      const returning = Boolean(last.get());
       const out = outcome(res.status, body);
       if (out.state === 'error') return renderForm(out.message);
+      if (out.state === 'open') return renderReady(out.keepToken);
+      if (out.keepToken) keep.set(out.keepToken);
       if (out.lastToken) last.set(out.lastToken);
-      return renderDownload(out.download, returning);
+      return renderDownload(out.download, out.keepToken || out.lastToken);
     }
 
     function startDownload(path) {
@@ -248,16 +249,48 @@
       a.remove();
     }
 
-    function renderDownload(path, returning) {
+    /** Safety net: the client types the ID shown in their RustDesk window. */
+    function idForm(token) {
+      const input = h('input', { class: 'code', inputmode: 'numeric', placeholder: '123 456 789', maxlength: '13', 'aria-label': 'Your RustDesk ID' });
+      const msg = h('p', { class: 'msg', 'aria-live': 'polite' });
+      const send = h('button', { class: 'link', type: 'submit', text: 'Send my ID' });
+      const form = h('form', { novalidate: true }, h('p', { class: 'st', text: `${name()} can't see you? Type the ID shown under "ID" in your RustDesk window:` }), input, send, msg);
+      form.style.display = 'grid';
+      form.style.gap = '8px';
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        msg.className = 'msg';
+        msg.textContent = 'Sending…';
+        try {
+          const r = await fetch(`${api}/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, id: input.value }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok) msg.textContent = `Thanks. ${name()} can see you now. Click Accept when asked.`;
+          else { msg.className = 'msg err'; msg.textContent = j.error || GENERIC_ERROR; }
+        } catch { msg.className = 'msg err'; msg.textContent = GENERIC_ERROR; }
+      });
+      return form;
+    }
+
+    function renderDownload(path, token) {
       startDownload(path);
       const steps = h('ol', {},
-        returning ? h('li', {}, 'RustDesk already installed or open on this PC? Skip the download and just wait for ', h('b', { text: 'Accept' }), '.') : null,
         h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), '). If Windows asks, click Run.'),
-        h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'),
-        h('li', {}, 'Optional: click ', h('b', { text: 'Install' }), ' in RustDesk so it is ready next time.'));
+        h('li', {}, 'In RustDesk, click ', h('b', { text: 'Install' }), '. You only do this once: next time you just type the code.'),
+        h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'));
       render(
         h('p', { text: 'Your download has started.' }), steps,
         h('button', { class: 'link', type: 'button', text: "Download didn't start? Try again", onclick: () => startDownload(path) }),
+        token ? idForm(token) : null,
+      );
+    }
+
+    /** Returning client: RustDesk is already installed on this PC. Nothing to download. */
+    function renderReady(token) {
+      render(
+        h('p', {}, h('b', { text: 'Thanks. That is all you need to do.' })),
+        h('p', {}, h('b', { text: name() }), ' can see you are asking for help and will connect in a moment. When RustDesk asks, click ', h('b', { text: 'Accept' }), '.'),
+        idForm(token),
+        h('button', { class: 'link', type: 'button', text: 'RustDesk not on this PC any more? Download it again', onclick: () => renderDownload(`/api/remote/download/${token}`, token) }),
       );
     }
 

@@ -193,3 +193,22 @@ test('expired once sessions are not restored', () => {
   const restored = setup(first.saved.at(-1).map((x) => ({ ...x, expiresAt: 1 })));
   assert.equal(restored.core.get(s.token), undefined);
 });
+
+test('done() ends the current request for help but keeps the client on file', () => {
+  const { core } = setup();
+  const s = core.create('keep');
+  core.report(s.token, 'sysinfo', SYSINFO);
+  assert.equal(core.done(s.token), true);
+  assert.equal(core.list({ askingOnly: true }).length, 0);
+  assert.ok(core.get(s.token), 'client still on file');
+  assert.equal(core.done('Abc_-0123456789xyzABCD'), false);
+});
+
+test('identify() records the RustDesk ID the client typed', () => {
+  const { core } = setup();
+  const s = core.create('keep');
+  assert.equal(core.identify(s.token, '452258284'), true);
+  assert.equal(core.get(s.token).rustdeskId, '452258284');
+  assert.ok(core.get(s.token).lastSeen);
+  assert.equal(core.identify('Abc_-0123456789xyzABCD', '1'), false);
+});

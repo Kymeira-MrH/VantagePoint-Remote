@@ -124,6 +124,30 @@ function createSessionCore({
     return true;
   }
 
+  /** The engineer finished helping: stop showing this client as asking for help (client stays on file). */
+  function done(token) {
+    expireOld();
+    const s = sessions.get(token);
+    if (!s) return false;
+    const updated = Object.freeze({ ...s, askingUntil: 0 });
+    put(updated);
+    log('done', updated, { hostname: updated.hostname });
+    saveAll();
+    return true;
+  }
+
+  /** The client typed the ID shown in their RustDesk window (when automatic reporting is not possible). */
+  function identify(token, rustdeskId) {
+    expireOld();
+    const s = sessions.get(token);
+    if (!s) return false;
+    const updated = Object.freeze({ ...s, rustdeskId, lastSeen: now() });
+    put(updated);
+    log('identified', updated, { hostname: updated.hostname, rustdeskId });
+    saveAll();
+    return true;
+  }
+
   function list({ askingOnly = false } = {}) {
     expireOld();
     const t = now();
@@ -145,7 +169,7 @@ function createSessionCore({
     return true;
   }
 
-  return { create, get, report, ask, list, remove };
+  return { create, get, report, ask, done, identify, list, remove };
 }
 
 module.exports = { createSessionCore, TOKEN_RE };

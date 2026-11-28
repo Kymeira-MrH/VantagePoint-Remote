@@ -233,3 +233,28 @@ test('wrong code never re-flags a previous session', async () => {
   await postJson('/api/remote/code', { code: '000000', mode: 'once', lastToken: prev.token });
   assert.equal(hub.sessions.get(prev.token).askingUntil, before);
 });
+
+test('client can tell us their RustDesk ID when automatic reporting fails', async () => {
+  const { hub, postJson } = setup();
+  const s = hub.sessions.create('keep');
+  const res = await postJson('/api/remote/claim', { token: s.token, id: '452 258 284' });
+  assert.equal(res.status, 200);
+  const got = hub.sessions.get(s.token);
+  assert.equal(got.rustdeskId, '452258284');
+  assert.ok(got.lastSeen, 'counts as seen so the engineer gets Connect');
+  assert.ok(hub.sessions.list({ askingOnly: true }).some((x) => x.token === s.token));
+});
+
+test('claim refuses a bad ID or unknown session', async () => {
+  const { hub, postJson } = setup();
+  const s = hub.sessions.create('keep');
+  assert.equal((await postJson('/api/remote/claim', { token: s.token, id: '12ab' })).status, 400);
+  assert.equal((await postJson('/api/remote/claim', { token: 'Qbc_-0123456789xyzABCD', id: '452258284' })).status, 404);
+});
+
+test("RustDesk's connection audit messages are accepted", async () => {
+  const { hub, postJson } = setup();
+  const s = hub.sessions.create('once');
+  const res = await postJson(`/r/${s.token}/api/audit/conn`, { action: 'new', id: '1' });
+  assert.equal(res.status, 200);
+});

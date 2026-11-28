@@ -11,7 +11,8 @@ const MSG = Object.freeze({
 });
 const REPORT_PREFIX = '/r'; // short: it is inside the RustDesk file name
 const { TOKEN_RE } = require('./core/sessions');
-const REPORT_RE = /^\/r\/([A-Za-z0-9_-]{22})\/api\/(sysinfo|heartbeat|sysinfo_ver)$/;
+const REPORT_RE = /^\/r\/([A-Za-z0-9_-]{22})\/api\/(sysinfo|heartbeat|sysinfo_ver|audit\/conn)$/;
+const RUSTDESK_ID_RE = /^\d{9,10}$/;
 const DOWNLOAD_RE = /^\/download\/([^/]+)$/;
 
 // RustDesk skips re-uploading sysinfo when this matches what it stored, so make it differ per instance.
@@ -128,10 +129,21 @@ async function download(token, { settings, hub, getExe }) {
 
 async function report(request, hub, token, kind) {
   if (kind === 'sysinfo_ver') return new Response(getSysinfoVer(), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (kind === 'audit/conn') return json(200, {}); // RustDesk connection events: acknowledged
   if (!hub.sessions.get(token)) return json(200, {}); // unknown/expired: answer without reading anything
   const body = await readJson(request).catch(() => ({}));
   hub.sessions.report(token, kind, body);
   return json(200, {});
+}
+
+/** The client typed the ID from their RustDesk window: attach it to their session. */
+async function claim(request, { hub }, cors) {
+  const body = await readJson(request);
+  const token = typeof body.token === 'string' && TOKEN_RE.test(body.token) ? body.token : null;
+  const id = String(body.id || '').replace(/\D/g, '');
+  if (!RUSTDESK_ID_RE.test(id)) return json(400, { error: 'That does not look like a RustDesk ID. It is the 9 or 10 digits under "ID" in RustDesk.' }, cors);
+  if (!token || !hub.sessions.identify(token, id)) return json(404, { error: 'Session not found. Please ask your engineer for a new code.' }, cors);
+  return json(200, { ok: true }, cors);
 }
 
 function status(settings, cors) {
@@ -157,6 +169,7 @@ async function route(request, deps) {
     return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' } });
   }
   if (method === 'GET' && path === '/status') return status(settings, cors);
+  if (method === 'POST' && path === '/claim') return claim(request, deps, cors);
   if (method === 'POST' && path === '/code') return postCode(request, deps, cors);
   const dl = DOWNLOAD_RE.exec(path);
   if (method === 'GET' && dl) return download(dl[1], deps);
