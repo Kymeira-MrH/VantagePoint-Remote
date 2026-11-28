@@ -71,7 +71,8 @@
   .btn-open { position: fixed; z-index: 2147483000; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); display: flex; gap: 10px; align-items: center; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; cursor: pointer; font: 500 15px/1 var(--font); box-shadow: 0 18px 40px -18px rgba(0,0,0,.8); }
   .btn-open:hover, .btn-open:focus-visible { border-color: var(--accent); outline: none; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
-  .dot.open { background: var(--ok); }
+  .dot.open { background: #22c55e; box-shadow: 0 0 0 0 rgba(34,197,94,.6); }
+  @media (prefers-reduced-motion: no-preference) { .dot.open { animation: vprpulse 2.4s ease-out infinite; } @keyframes vprpulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 70% { box-shadow: 0 0 0 7px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } } }
   .panel { position: fixed; z-index: 2147483001; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; display: grid; gap: 14px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.85); font: 400 15.5px/1.5 var(--font); }
   .panel[hidden] { display: none; }
   .brand { display: flex; gap: 12px; align-items: center; padding-right: 28px; }
@@ -302,8 +303,8 @@
       status = s;
       if (s.brand.theme === 'mono') ui.host.setAttribute('data-theme', 'mono');
       else if (/^#[0-9a-f]{6}$/i.test(s.brand.accent)) ui.host.style.setProperty('--accent', s.brand.accent);
-      ui.dot.classList.toggle('open', Boolean(s.open));
-      ui.dot.title = s.open ? 'Open now' : 'Closed now';
+      ui.dot.classList.add('open'); // green: remote support is online
+      ui.dot.title = 'Remote support is online';
     }).catch(() => { ui.dot.title = 'Remote support is offline'; });
   }
 

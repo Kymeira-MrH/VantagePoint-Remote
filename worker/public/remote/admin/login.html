@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en-GB" data-theme="mono">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign in · Remote support</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Syne:wght@600;700&display=swap">
+<link rel="stylesheet" href="/remote/admin/admin.css">
+<style>
+  .login { max-width: 380px; margin: 10vh auto 0; padding: 0 16px; display: grid; gap: 18px; }
+  .login form { display: grid; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; }
+  .login label { display: grid; gap: 6px; font-size: .9rem; color: var(--muted); }
+  .login input { font: 1rem var(--sans); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .login input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .login .btn { width: 100%; padding: 14px; }
+  .login .back { color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main class="login">
+  <h1 id="title">Remote support</h1>
+  <form method="post" action="/remote/admin/login">
+    <label>Username <input name="user" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <p id="error" class="error" role="alert" hidden></p>
+    <button class="btn btn-accent" type="submit">Sign in</button>
+  </form>
+  <a class="back" id="back" href="/">&larr; Back to website</a>
+</main>
+<script>
+  (function () {
+    var msgs = { '1': 'Wrong username or password.', locked: 'Too many tries. Please wait 15 minutes.', setup: 'Sign-in is not set up yet (ADMIN_PASSWORD).' };
+    var e = new URLSearchParams(location.search).get('e');
+    if (e && msgs[e]) { var el = document.getElementById('error'); el.textContent = msgs[e]; el.hidden = false; }
+    fetch('/api/remote/status').then(function (r) { return r.json(); }).then(function (s) {
+      document.getElementById('title').textContent = s.brand.title;
+      if (s.brand.theme !== 'mono') document.documentElement.removeAttribute('data-theme');
+      if (/^https?:\/\//.test(s.website)) document.getElementById('back').href = s.website;
+    }).catch(function () {});
+  })();
+</script>
+</body>
+</html>

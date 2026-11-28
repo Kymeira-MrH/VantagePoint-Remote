@@ -133,6 +133,7 @@ function status(settings, cors) {
     engineer: { ...settings.engineer },
     brand: { ...settings.brand },
     poweredBy: settings.poweredBy,
+    website: settings.allowedOrigins[0],
   }, cors);
 }
 

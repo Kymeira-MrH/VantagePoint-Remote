@@ -16,6 +16,10 @@ const forbidden = () => new Response('Forbidden', { status: 403, headers: { 'Cac
 /** The signed-in engineer's email, or null. */
 async function engineerEmail(request, { settings, verify }) {
   if (settings.devNoAuth) return 'dev@localhost';
+  if (settings.adminPassword) {
+    const who = await verify(request.headers.get('cf-access-jwt-assertion'));
+    return who && who === settings.adminUser ? who : null;
+  }
   if (!settings.accessTeamDomain || !settings.accessAud) return null; // login not set up yet: locked
   const email = await verify(request.headers.get('cf-access-jwt-assertion'));
   return email && settings.adminEmails.includes(email) ? email : null;

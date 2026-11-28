@@ -84,3 +84,15 @@ test('BRAND_THEME: amber by default, mono for VantagePoint style, anything else 
   assert.equal(readSettings({ ...ENV, BRAND_THEME: 'mono' }).brand.theme, 'mono');
   assert.throws(() => readSettings({ ...ENV, BRAND_THEME: 'pink' }), /BRAND_THEME/);
 });
+
+test('password sign-in: ADMIN_PASSWORD makes ADMIN_EMAILS optional; ADMIN_USER defaults to admin', () => {
+  const s = readSettings({ ...ENV, ADMIN_EMAILS: '', ADMIN_PASSWORD: 'a long secret pass' });
+  assert.equal(s.adminPassword, 'a long secret pass');
+  assert.equal(s.adminUser, 'admin');
+  assert.equal(readSettings({ ...ENV, ADMIN_USER: 'Hak', ADMIN_PASSWORD: 'x'.repeat(12) }).adminUser, 'hak');
+  assert.throws(() => readSettings({ ...ENV, ADMIN_EMAILS: '' }), /ADMIN_EMAILS required/);
+});
+
+test('a short admin password is refused', () => {
+  assert.throws(() => readSettings({ ...ENV, ADMIN_PASSWORD: 'short' }), /ADMIN_PASSWORD must be at least 10/);
+});

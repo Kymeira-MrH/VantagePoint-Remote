@@ -1,5 +1,6 @@
 // VP Remote Worker entry. Routes:
-//   /remote/admin/*  engineer only (Cloudflare Access JWT verified here), page from static assets, API in the hub
+//   /remote/admin/*  engineer only (password session cookie, or Cloudflare Access JWT), page from static assets, API in the hub
+//   /remote/admin/login, /logout  sign in / sign out (password mode)
 //   /api/remote/*    public: website box, downloads, RustDesk reports -> the hub
 //   everything else  static assets (box.js, box-demo.html)
 import { DurableObject } from 'cloudflare:workers';
@@ -12,6 +13,8 @@ import limitMod from './core/rate-limit.js';
 import sessionsMod from './core/sessions.js';
 import storeMod from './rustdesk-store.js';
 import chunkMod from './chunk-store.js';
+import loginMod from './login.js';
+import passwordMod from './password-auth.js';
 
 const { readSettings } = settingsMod;
 const { handlePublic } = publicMod;
@@ -24,8 +27,14 @@ const ADMIN_EMAIL_HEADER = 'x-vpr-admin-email';
 
 let keyFetcher = null;
 
+const PUBLIC_ADMIN_FILES = new Set(['/remote/admin/login.html', '/remote/admin/admin.css']);
+
 async function signedInEngineer(request, settings) {
   if (settings.devNoAuth) return 'dev@localhost';
+  if (settings.adminPassword) {
+    const ok = await passwordMod.readSessionCookie(request.headers.get('cookie'), settings.adminPassword);
+    return ok ? settings.adminUser : null;
+  }
   if (!settings.accessTeamDomain || !settings.accessAud) return null; // login not set up yet: locked
   keyFetcher ||= createKeyFetcher(settings.accessTeamDomain);
   const email = await verifyAccessJwt(request.headers.get('cf-access-jwt-assertion'), {
@@ -50,8 +59,18 @@ export default {
     if (pathname === '/') return publicMod.homeRedirect(settings);
 
     if (pathname === '/remote/admin' || pathname.startsWith('/remote/admin/')) {
+      if (pathname === '/remote/admin/login') {
+        if (request.method === 'POST') return hubStub(env).fetch(new Request(request));
+        return env.ASSETS.fetch(new Request(new URL('/remote/admin/login.html', request.url), request));
+      }
+      if (pathname === '/remote/admin/logout') return loginMod.handleLogout(settings);
+      if (request.method === 'GET' && PUBLIC_ADMIN_FILES.has(pathname)) return env.ASSETS.fetch(request);
       const email = await signedInEngineer(request, settings);
-      if (!email) return new Response('Forbidden', { status: 403 });
+      if (!email) {
+        const wantsPage = request.method === 'GET' && !pathname.startsWith('/remote/admin/api/');
+        if (wantsPage && settings.adminPassword) return Response.redirect(new URL('/remote/admin/login', request.url), 302);
+        return new Response('Forbidden', { status: 403 });
+      }
       if (pathname.startsWith('/remote/admin/api/')) {
         const forwarded = new Request(request);
         forwarded.headers.set(ADMIN_EMAIL_HEADER, email);
@@ -112,6 +131,10 @@ export class RemoteHub extends DurableObject {
 
   async fetch(request) {
     const { pathname } = new URL(request.url);
+    if (pathname === '/remote/admin/login' && request.method === 'POST') {
+      this.loginLimiter ||= limitMod.createLimiter();
+      return loginMod.handleLogin(request, { settings: this.settings, limiter: this.loginLimiter });
+    }
     if (pathname.startsWith('/remote/admin/api/')) {
       const email = request.headers.get(ADMIN_EMAIL_HEADER);
       return handleAdmin(request, {

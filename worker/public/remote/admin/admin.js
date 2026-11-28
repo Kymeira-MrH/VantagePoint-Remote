@@ -21,7 +21,7 @@
 
   async function api(path, init) {
     const res = await fetch(`${API}${path}`, { credentials: 'same-origin', ...init });
-    if (res.status === 403) throw new Error('Signed out. Reload the page to sign in again.');
+    if (res.status === 403) { location.href = '/remote/admin/login'; throw new Error('Signed out.'); }
     if (!res.ok && res.status !== 204) throw new Error(`Server said ${res.status}`);
     return res.status === 204 ? null : res.json();
   }
@@ -36,6 +36,7 @@
       else if (/^#[0-9a-f]{6}$/i.test(s.brand.accent)) document.documentElement.style.setProperty('--accent', s.brand.accent);
       if (s.brand.logoUrl && s.brand.logoUrl.startsWith('https://')) { $('logo').src = s.brand.logoUrl; $('logo').hidden = false; }
       $('powered').hidden = !s.poweredBy;
+      if (/^https?:\/\//.test(s.website)) $('backSite').href = s.website;
     } catch { /* branding is cosmetic */ }
   }
 

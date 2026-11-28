@@ -76,8 +76,10 @@ function parseBrand(env) {
  */
 function readSettings(env) {
   const devNoAuth = str(env, 'DEV_NO_AUTH') === '1';
+  const adminPassword = str(env, 'ADMIN_PASSWORD');
+  if (adminPassword && adminPassword.length < 10) throw new Error('Setting ADMIN_PASSWORD must be at least 10 characters');
   const adminEmails = list(env, 'ADMIN_EMAILS').map((e) => e.toLowerCase());
-  if (adminEmails.length === 0) throw new Error('Setting ADMIN_EMAILS required');
+  if (adminEmails.length === 0 && !adminPassword) throw new Error('Setting ADMIN_EMAILS required');
   const allowedOrigins = list(env, 'ALLOWED_ORIGINS').map((o) => o.replace(/\/+$/, ''));
   if (allowedOrigins.length === 0) throw new Error('Setting ALLOWED_ORIGINS required');
   return Object.freeze({
@@ -87,6 +89,9 @@ function readSettings(env) {
     brand: parseBrand(env),
     hours: parseHours(required(env, 'HOURS')),
     adminEmails: Object.freeze(adminEmails),
+    // Password sign-in (preferred): ADMIN_USER + ADMIN_PASSWORD (a Cloudflare secret). Without it, Cloudflare Access is used.
+    adminUser: (str(env, 'ADMIN_USER') || 'admin').toLowerCase(),
+    adminPassword,
     rustdeskSha256: required(env, 'RUSTDESK_SHA256').toLowerCase(),
     poweredBy: str(env, 'POWERED_BY') !== '0',
     devNoAuth,

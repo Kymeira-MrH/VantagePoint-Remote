@@ -117,3 +117,11 @@ test('session log needs the engineer login', async () => {
   const { call } = setup();
   assert.equal((await call('/remote/admin/api/log', {}, null)).status, 403);
 });
+
+test('password mode: only the signed-in admin user gets in', async () => {
+  const env = { ...ENV, ADMIN_PASSWORD: 'a long secret pass', ADMIN_USER: 'hak', ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '' };
+  const ok = setup({ env, email: 'hak' });
+  assert.equal((await ok.call('/remote/admin/api/sessions')).status, 200);
+  const other = setup({ env, email: 'someone' });
+  assert.equal((await other.call('/remote/admin/api/sessions')).status, 403);
+});
