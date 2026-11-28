@@ -205,10 +205,10 @@
       const msg = h('p', { class: `msg${errorText ? ' err' : ''}`, id: 'vpr-msg', 'aria-live': 'polite', text: errorText || '' });
       const radio = (value, title, desc, checked) => h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'mode', value, checked }), h('b', { text: title }), h('span', { text: desc }));
       const choices = kept
-        ? h('p', { class: 'st', text: 'RustDesk is already kept on this PC, so there is nothing to download.' })
+        ? h('p', { class: 'st', text: 'You kept the support file on this PC, so there is nothing to download.' })
         : h('fieldset', {}, h('legend', { text: 'How would you like it?' }),
           radio('once', 'Use once', "Nothing stays on your PC. You'll download it again next time.", true),
-          radio('keep', 'Keep on this PC', 'Install once. Next time just type the code and open RustDesk.', false));
+          radio('keep', 'Keep on this PC', 'Keep the file on your desktop. Next time just type the code and double-click it.', false));
       const go = h('button', { class: 'go', type: 'submit', text: 'Connect' });
       const form = h('form', { novalidate: true }, h('label', { class: 'lbl', for: 'vpr-code', text: 'Session code' }), input);
       form.style.display = 'grid';
@@ -258,7 +258,7 @@
       const steps = h('ol', {},
         h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), ').'),
         h('li', { text: 'If Windows asks, click Run.' }),
-        isKeep ? h('li', { text: 'In RustDesk, click Install so it is there next time.' }) : null,
+        isKeep ? h('li', {}, 'Move the file to your ', h('b', { text: 'Desktop' }), ' and keep it. Do not click Install.') : h('li', { text: 'Do not click Install. Nothing needs installing.' }),
         h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'));
       render(
         h('p', { text: 'Your download has started.' }), steps,
@@ -267,12 +267,12 @@
     }
 
     function renderOpen(token) {
-      const open = h('a', { class: 'go', href: 'rustdesk://', text: 'Open RustDesk' });
       render(
         h('p', {}, 'Thanks. ', h('b', { text: name() }), ' can see you are asking for help.'),
-        open,
-        h('ol', {}, h('li', { text: 'Click Open RustDesk (or open it from your desktop).' }), h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.')),
-        h('button', { class: 'link', type: 'button', text: 'RustDesk not on this PC any more? Download it', onclick: () => renderDownload(`/api/remote/download/${token}`, true) }),
+        h('ol', {},
+          h('li', {}, 'Double-click the support file you kept on your ', h('b', { text: 'Desktop' }), ' (', h('b', { text: 'rustdesk--….exe' }), ').'),
+          h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.')),
+        h('button', { class: 'go', type: 'button', text: "Can't find it? Download it again", onclick: () => renderDownload(`/api/remote/download/${token}`, true) }),
       );
     }
 
