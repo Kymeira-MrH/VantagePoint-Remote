@@ -1,0 +1,89 @@
+'use strict';
+
+const DEFAULT_ACCENT = '#f5b335';
+const ACCENT_RE = /^#[0-9a-f]{6}$/i;
+const HOURS_RE = /^([0-6](?:-[0-6])?(?:,[0-6](?:-[0-6])?)*)\s+((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d)$/;
+const LOCAL_URL_RE = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
+const UK = 'Europe/London';
+const WEEKDAY = Object.freeze({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 });
+
+function str(env, key) {
+  const v = env[key];
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+function required(env, key) {
+  const v = str(env, key);
+  if (v === '') throw new Error(`Setting ${key} required`);
+  return v;
+}
+
+function list(env, key) {
+  return str(env, key).split(',').map((x) => x.trim()).filter(Boolean);
+}
+
+function parseDays(spec) {
+  const days = new Set();
+  for (const part of spec.split(',')) {
+    const [a, b = a] = part.split('-').map(Number);
+    if (b < a) throw new Error('Setting HOURS has a backwards day range');
+    for (let d = a; d <= b; d++) days.add(d);
+  }
+  return Object.freeze([...days].sort());
+}
+
+function parseHours(raw) {
+  const m = HOURS_RE.exec(raw);
+  if (!m) throw new Error('Setting HOURS must look like "1-5 09:00-17:30" (0=Sun)');
+  return Object.freeze({ days: parseDays(m[1]), open: m[2], close: m[3] });
+}
+
+function parseBaseUrl(env, devNoAuth) {
+  const url = required(env, 'PUBLIC_BASE_URL').replace(/\/+$/, '');
+  if (url.startsWith('https://')) return url;
+  if (devNoAuth && LOCAL_URL_RE.test(url)) return url;
+  throw new Error('Setting PUBLIC_BASE_URL must start with https://');
+}
+
+function parseBrand(env) {
+  const accent = str(env, 'BRAND_ACCENT') || DEFAULT_ACCENT;
+  if (!ACCENT_RE.test(accent)) throw new Error('Setting BRAND_ACCENT must be a colour like #f5b335');
+  const logoUrl = str(env, 'BRAND_LOGO_URL');
+  if (logoUrl && !logoUrl.startsWith('https://')) throw new Error('Setting BRAND_LOGO_URL must start with https://');
+  return Object.freeze({ title: required(env, 'BRAND_TITLE'), logoUrl, accent: accent.toLowerCase() });
+}
+
+/**
+ * Engineer settings from Worker vars.
+ * @param {Record<string, string>} env
+ */
+function readSettings(env) {
+  const devNoAuth = str(env, 'DEV_NO_AUTH') === '1';
+  const adminEmails = list(env, 'ADMIN_EMAILS').map((e) => e.toLowerCase());
+  if (adminEmails.length === 0) throw new Error('Setting ADMIN_EMAILS required');
+  const allowedOrigins = list(env, 'ALLOWED_ORIGINS').map((o) => o.replace(/\/+$/, ''));
+  if (allowedOrigins.length === 0) throw new Error('Setting ALLOWED_ORIGINS required');
+  return Object.freeze({
+    publicBaseUrl: parseBaseUrl(env, devNoAuth),
+    allowedOrigins: Object.freeze(allowedOrigins),
+    engineer: Object.freeze({ name: required(env, 'ENGINEER_NAME'), phone: required(env, 'ENGINEER_PHONE') }),
+    brand: parseBrand(env),
+    hours: parseHours(required(env, 'HOURS')),
+    adminEmails: Object.freeze(adminEmails),
+    rustdeskSha256: required(env, 'RUSTDESK_SHA256').toLowerCase(),
+    poweredBy: str(env, 'POWERED_BY') !== '0',
+    devNoAuth,
+  });
+}
+
+/** Open now in UK local time; close time is exclusive. */
+function isOpenNow(hours, date = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: UK, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(date).map((p) => [p.type, p.value]),
+  );
+  const hhmm = `${parts.hour}:${parts.minute}`;
+  return hours.days.includes(WEEKDAY[parts.weekday]) && hhmm >= hours.open && hhmm < hours.close;
+}
+
+module.exports = { readSettings, isOpenNow };

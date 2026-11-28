@@ -1,0 +1,139 @@
+'use strict';
+const { encodeRustdeskName } = require('./core/rustdesk-name');
+const { isOpenNow } = require('./settings');
+
+const PREFIX = '/api/remote';
+const BODY_LIMIT = 16384;
+const MSG = Object.freeze({
+  badCode: 'Code not valid. Check the 6 digits with your engineer.',
+  tooMany: 'Too many tries. Please wait 15 minutes or ring your engineer.',
+  badMode: 'Choose Use once or Keep on this PC.',
+  noDownload: 'Download unavailable. Please ring your engineer.',
+});
+const TOKEN_RE = /^[0-9a-f]{64}$/;
+const REPORT_RE = /^\/c\/([0-9a-f]{64})\/api\/(sysinfo|heartbeat|sysinfo_ver)$/;
+const DOWNLOAD_RE = /^\/download\/([^/]+)$/;
+
+// RustDesk skips re-uploading sysinfo when this matches what it stored, so make it differ per instance.
+const SYSINFO_VER = crypto.randomUUID();
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function json(status, obj, headers = {}) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+  });
+}
+
+async function readJson(request) {
+  const text = await request.text();
+  if (text.length > BODY_LIMIT) throw new HttpError(413, 'Request too large');
+  if (text.trim() === '') return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new HttpError(400, 'Invalid JSON');
+  }
+}
+
+function corsHeaders(request, settings) {
+  const origin = request.headers.get('origin');
+  if (!origin || !settings.allowedOrigins.includes(origin)) return {};
+  return { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' };
+}
+
+function clientIp(request) {
+  return request.headers.get('cf-connecting-ip') || 'unknown';
+}
+
+async function postCode(request, { settings, hub }, cors) {
+  const ip = clientIp(request);
+  if (hub.limiter.isBlocked(ip)) return json(429, { error: MSG.tooMany }, cors);
+  const body = await readJson(request);
+  if (body.mode !== 'once' && body.mode !== 'keep') return json(400, { error: MSG.badMode }, cors);
+  if (!hub.codes.redeem(body.code).ok) {
+    hub.limiter.fail(ip);
+    return json(400, { error: MSG.badCode }, cors);
+  }
+  const keepToken = typeof body.keepToken === 'string' && TOKEN_RE.test(body.keepToken) ? body.keepToken : null;
+  if (keepToken && hub.sessions.ask(keepToken)) return json(200, { open: true, keepToken }, cors);
+  const session = hub.sessions.create(body.mode);
+  const download = `${PREFIX}/download/${session.token}`;
+  return json(200, body.mode === 'keep' ? { download, keepToken: session.token } : { download }, cors);
+}
+
+async function download(token, { settings, hub, getExe }) {
+  if (!TOKEN_RE.test(token) || !hub.sessions.get(token)) return json(404, { error: 'Not found' });
+  const exe = await getExe();
+  if (!exe) return json(503, { error: MSG.noDownload });
+  const name = encodeRustdeskName(`${settings.publicBaseUrl}${PREFIX}/c/${token}`);
+  return new Response(exe.body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/vnd.microsoft.portable-executable',
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Content-Length': String(exe.size),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+async function report(request, hub, token, kind) {
+  if (kind === 'sysinfo_ver') return new Response(SYSINFO_VER, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const body = await readJson(request).catch(() => ({}));
+  hub.sessions.report(token, kind, body);
+  return json(200, {});
+}
+
+function status(settings, cors) {
+  return json(200, {
+    open: isOpenNow(settings.hours),
+    engineer: { ...settings.engineer },
+    brand: { ...settings.brand },
+    poweredBy: settings.poweredBy,
+  }, cors);
+}
+
+async function route(request, deps) {
+  const { settings, hub } = deps;
+  const cors = corsHeaders(request, settings);
+  const path = new URL(request.url).pathname.slice(PREFIX.length);
+  const method = request.method;
+  if (method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' } });
+  }
+  if (method === 'GET' && path === '/status') return status(settings, cors);
+  if (method === 'POST' && path === '/code') return postCode(request, deps, cors);
+  const dl = DOWNLOAD_RE.exec(path);
+  if (method === 'GET' && dl) return download(dl[1], deps);
+  const rp = REPORT_RE.exec(path);
+  if (method === 'POST' && rp) return report(request, hub, rp[1], rp[2]);
+  return json(404, { error: 'Not found' }, cors);
+}
+
+/**
+ * Public routes under /api/remote for the website box, downloads and RustDesk reports.
+ * @param {Request} request
+ * @param {{settings: object, hub: {codes: object, limiter: object, sessions: object},
+ *   getExe: () => Promise<{body: ReadableStream, size: number} | null>}} deps
+ * @returns {Promise<Response>}
+ */
+async function handlePublic(request, deps) {
+  try {
+    return await route(request, deps);
+  } catch (err) {
+    const cors = corsHeaders(request, deps.settings);
+    if (err instanceof HttpError) return json(err.status, { error: err.message }, cors);
+    console.error('handlePublic error', err);
+    return json(500, { error: 'Server error' }, cors);
+  }
+}
+
+module.exports = { handlePublic, PREFIX };

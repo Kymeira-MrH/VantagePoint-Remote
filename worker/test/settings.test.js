@@ -1,0 +1,64 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readSettings, isOpenNow } = require('../src/settings');
+
+const ENV = Object.freeze({
+  PUBLIC_BASE_URL: 'https://remote.example.com/',
+  ALLOWED_ORIGINS: 'https://www.example.com, https://example.com',
+  ENGINEER_NAME: 'Ashley',
+  ENGINEER_PHONE: '01234 567890',
+  BRAND_TITLE: 'Boondock Remote Support',
+  BRAND_LOGO_URL: '',
+  BRAND_ACCENT: '',
+  HOURS: '1-5 09:00-17:30',
+  ADMIN_EMAILS: 'Ashley@Example.com',
+  RUSTDESK_SHA256: 'ABC123',
+});
+
+test('reads settings with defaults', () => {
+  const s = readSettings(ENV);
+  assert.equal(s.publicBaseUrl, 'https://remote.example.com');
+  assert.deepEqual(s.allowedOrigins, ['https://www.example.com', 'https://example.com']);
+  assert.deepEqual(s.engineer, { name: 'Ashley', phone: '01234 567890' });
+  assert.deepEqual(s.brand, { title: 'Boondock Remote Support', logoUrl: '', accent: '#f5b335' });
+  assert.deepEqual(s.hours, { days: [1, 2, 3, 4, 5], open: '09:00', close: '17:30' });
+  assert.deepEqual(s.adminEmails, ['ashley@example.com']);
+  assert.equal(s.rustdeskSha256, 'abc123');
+  assert.equal(s.poweredBy, true);
+  assert.equal(s.devNoAuth, false);
+  assert.ok(Object.isFrozen(s));
+});
+
+test('POWERED_BY=0 turns the footer off; DEV_NO_AUTH=1 is read', () => {
+  const s = readSettings({ ...ENV, POWERED_BY: '0', DEV_NO_AUTH: '1' });
+  assert.equal(s.poweredBy, false);
+  assert.equal(s.devNoAuth, true);
+});
+
+test('HOURS accepts a comma list of days', () => {
+  assert.deepEqual(readSettings({ ...ENV, HOURS: '1,3,6 08:00-12:00' }).hours, { days: [1, 3, 6], open: '08:00', close: '12:00' });
+});
+
+test('rejects missing or bad settings with the setting name', () => {
+  assert.throws(() => readSettings({ ...ENV, PUBLIC_BASE_URL: 'http://x' }), /PUBLIC_BASE_URL must start with https:\/\//);
+  assert.throws(() => readSettings({ ...ENV, ENGINEER_NAME: '' }), /ENGINEER_NAME required/);
+  assert.throws(() => readSettings({ ...ENV, BRAND_ACCENT: 'red' }), /BRAND_ACCENT/);
+  assert.throws(() => readSettings({ ...ENV, HOURS: 'weekdays' }), /HOURS/);
+  assert.throws(() => readSettings({ ...ENV, BRAND_LOGO_URL: 'http://x/logo.png' }), /BRAND_LOGO_URL/);
+  assert.throws(() => readSettings({ ...ENV, ADMIN_EMAILS: '' }), /ADMIN_EMAILS required/);
+});
+
+test('local dev may use an http localhost base URL only with DEV_NO_AUTH=1', () => {
+  assert.equal(readSettings({ ...ENV, PUBLIC_BASE_URL: 'http://127.0.0.1:8787', DEV_NO_AUTH: '1' }).publicBaseUrl, 'http://127.0.0.1:8787');
+  assert.throws(() => readSettings({ ...ENV, PUBLIC_BASE_URL: 'http://127.0.0.1:8787' }), /https/);
+});
+
+test('isOpenNow uses UK time with an exclusive close', () => {
+  const hours = { days: [1, 2, 3, 4, 5], open: '09:00', close: '17:30' };
+  assert.equal(isOpenNow(hours, new Date('2026-11-30T09:00:00Z')), true, 'Mon 09:00 GMT');
+  assert.equal(isOpenNow(hours, new Date('2026-11-30T17:30:00Z')), false, 'Mon 17:30 GMT');
+  assert.equal(isOpenNow(hours, new Date('2026-11-28T12:00:00Z')), false, 'Sat');
+  assert.equal(isOpenNow(hours, new Date('2026-06-01T08:30:00Z')), true, 'Mon 09:30 BST');
+  assert.equal(isOpenNow(hours, new Date('2026-06-01T07:30:00Z')), false, 'Mon 08:30 BST');
+});
