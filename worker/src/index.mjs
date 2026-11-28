@@ -11,6 +11,7 @@ import codesMod from './core/codes.js';
 import limitMod from './core/rate-limit.js';
 import sessionsMod from './core/sessions.js';
 import storeMod from './rustdesk-store.js';
+import chunkMod from './chunk-store.js';
 
 const { readSettings } = settingsMod;
 const { handlePublic } = publicMod;
@@ -100,7 +101,10 @@ export class RemoteHub extends DurableObject {
 
   /** The pinned RustDesk build (fetched from the official release and stored on first use). */
   async getExe() {
-    this.rustdesk ||= storeMod.createRustdeskStore({ bucket: this.env.RUSTDESK, sha256: this.settings.rustdeskSha256 });
+    this.rustdesk ||= storeMod.createRustdeskStore({
+      bucket: chunkMod.createChunkStore(this.ctx.storage),
+      sha256: this.settings.rustdeskSha256,
+    });
     return this.rustdesk.getExe();
   }
 

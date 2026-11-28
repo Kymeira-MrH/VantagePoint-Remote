@@ -1,5 +1,5 @@
 'use strict';
-// The pinned RustDesk client in R2. On first use it is fetched from RustDesk's official GitHub release,
+// The pinned RustDesk client, kept in the app's own storage. On first use it is fetched from RustDesk's official GitHub release,
 // checked against RUSTDESK_SHA256 and stored, so engineers never upload it by hand.
 
 const RUSTDESK_URL = 'https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.exe';
