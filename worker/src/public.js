@@ -13,6 +13,8 @@ const REPORT_PREFIX = '/r'; // short: it is inside the RustDesk file name
 const { TOKEN_RE } = require('./core/sessions');
 const REPORT_RE = /^\/r\/([A-Za-z0-9_-]{22})\/api\/(sysinfo|heartbeat|sysinfo_ver|audit\/conn)$/;
 const RUSTDESK_ID_RE = /^\d{9,10}$/;
+// Installed VP Remote reports at the api root by its RustDesk ID (api-server is built into the app).
+const ROOT_REPORT_RE = /^\/api\/(sysinfo|heartbeat|sysinfo_ver|audit\/conn)$/;
 const DOWNLOAD_RE = /^\/download\/([^/]+)$/;
 
 // RustDesk skips re-uploading sysinfo when this matches what it stored, so make it differ per instance.
@@ -141,6 +143,15 @@ async function report(request, hub, token, kind) {
   return json(200, {});
 }
 
+async function reportRoot(request, hub, kind) {
+  if (kind === 'sysinfo_ver') return new Response(getSysinfoVer(), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (kind === 'audit/conn') return json(200, {});
+  const body = await readJson(request).catch(() => ({}));
+  const id = typeof body.id === 'string' ? body.id : String(body.id || '');
+  hub.sessions.reportById(id, kind, body);
+  return json(200, {});
+}
+
 /** The client typed the ID from their RustDesk window: attach it to their session. */
 async function claim(request, { hub }, cors) {
   const body = await readJson(request);
@@ -166,6 +177,8 @@ async function route(request, deps) {
   const cors = corsHeaders(request, settings);
   const fullPath = new URL(request.url).pathname;
   const method = request.method;
+  const root = ROOT_REPORT_RE.exec(fullPath);
+  if (method === 'POST' && root) return reportRoot(request, hub, root[1]);
   const rp = REPORT_RE.exec(fullPath);
   if (method === 'POST' && rp) return report(request, hub, rp[1], rp[2]);
   if (!fullPath.startsWith(`${PREFIX}/`)) return json(404, { error: 'Not found' }, cors);

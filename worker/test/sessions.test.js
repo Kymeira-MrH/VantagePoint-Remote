@@ -212,3 +212,15 @@ test('identify() records the RustDesk ID the client typed', () => {
   assert.ok(core.get(s.token).lastSeen);
   assert.equal(core.identify('Abc_-0123456789xyzABCD', '1'), false);
 });
+
+test('reportById updates every session of a known PC and ignores unknown IDs', () => {
+  const { core, advance, now } = setup();
+  const a = core.create('keep');
+  core.report(a.token, 'sysinfo', { id: '452258284', hostname: 'OLD-NAME' });
+  advance(60_000);
+  assert.equal(core.reportById('452258284', 'sysinfo', { id: '452258284', hostname: 'LAPTOP' }), 1);
+  assert.equal(core.get(a.token).hostname, 'LAPTOP');
+  assert.equal(core.get(a.token).lastSeen, now());
+  assert.equal(core.reportById('999999999', 'heartbeat', { id: '999999999' }), 0);
+  assert.equal(core.list().length, 1, 'unknown PC does not create an entry');
+});

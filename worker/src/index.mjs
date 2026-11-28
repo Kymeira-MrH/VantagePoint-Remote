@@ -80,7 +80,8 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    if (pathname.startsWith('/api/remote/') || pathname.startsWith('/r/')) {
+    const rootReport = /^\/api\/(sysinfo|heartbeat|sysinfo_ver|audit\/conn)$/.test(pathname);
+    if (pathname.startsWith('/api/remote/') || pathname.startsWith('/r/') || rootReport) {
       if (Number(request.headers.get('content-length')) > BODY_LIMIT) return new Response('Request too large', { status: 413 });
       const forwarded = new Request(request);
       forwarded.headers.delete(ADMIN_EMAIL_HEADER);

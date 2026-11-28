@@ -276,3 +276,28 @@ test('previous visit that never got an ID still gets a fresh download', async ()
   const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', lastToken: prev.token })).json();
   assert.match(body.download, /^\/api\/remote\/download\//);
 });
+
+test('installed VP Remote reports at /api/heartbeat by ID: known client marked online', async () => {
+  const { hub, postJson } = setup();
+  const s = hub.sessions.create('keep');
+  hub.sessions.report(s.token, 'sysinfo', { id: '452258284', hostname: 'LAPTOP' });
+  const before = hub.sessions.get(s.token).lastSeen;
+  await new Promise((r) => setTimeout(r, 5));
+  const res = await postJson('/api/heartbeat', { id: '452258284', uuid: 'x', ver: 1 });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {});
+  assert.ok(hub.sessions.get(s.token).lastSeen > before);
+});
+
+test('root /api/sysinfo, /api/sysinfo_ver and /api/audit/conn are answered', async () => {
+  const { postJson } = setup();
+  assert.equal((await postJson('/api/sysinfo', { id: '1', hostname: 'X' })).status, 200);
+  assert.ok((await (await postJson('/api/sysinfo_ver', '')).text()).length > 0);
+  assert.equal((await postJson('/api/audit/conn', { id: '1' })).status, 200);
+});
+
+test('unknown ID reporting at root creates nothing', async () => {
+  const { hub, postJson } = setup();
+  await postJson('/api/sysinfo', { id: '777777777', hostname: 'STRANGER' });
+  assert.equal(hub.sessions.list().length, 0);
+});

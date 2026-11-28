@@ -124,6 +124,28 @@ function createSessionCore({
     return true;
   }
 
+  /**
+   * An installed VP Remote reports by its RustDesk ID (no session token). Only PCs already on file are
+   * updated; an unknown ID never creates an entry. Returns how many sessions were updated.
+   */
+  function reportById(rustdeskId, kind, body) {
+    expireOld();
+    if (typeof rustdeskId !== 'string' || rustdeskId === '' || (kind !== 'sysinfo' && kind !== 'heartbeat')) return 0;
+    let count = 0;
+    let identityChanged = false;
+    for (const s of [...sessions.values()]) {
+      if (s.rustdeskId !== rustdeskId) continue;
+      const fields = pickReported(body);
+      delete fields.rustdeskId;
+      const updated = Object.freeze({ ...s, ...fields, lastSeen: now() });
+      if (updated.hostname !== s.hostname) identityChanged = true;
+      put(updated);
+      count += 1;
+    }
+    if (identityChanged) saveAll();
+    return count;
+  }
+
   /** The engineer finished helping: stop showing this client as asking for help (client stays on file). */
   function done(token) {
     expireOld();
@@ -169,7 +191,7 @@ function createSessionCore({
     return true;
   }
 
-  return { create, get, report, ask, done, identify, list, remove };
+  return { create, get, report, reportById, ask, done, identify, list, remove };
 }
 
 module.exports = { createSessionCore, TOKEN_RE };
