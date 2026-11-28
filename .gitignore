@@ -9,3 +9,6 @@ node_modules/
 
 .superpowers/
 .gstack/
+
+# Per-engineer deploy settings (not for the public repo)
+*.local.ps1
