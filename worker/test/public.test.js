@@ -184,3 +184,18 @@ test('reports for unknown tokens are answered without reading the body', async (
   assert.equal(res.status, 200);
   assert.equal(read, false);
 });
+
+test('a failed download shows a readable page, not raw JSON', async () => {
+  const a = setup();
+  const res = await a.call('/api/remote/download/Abc_-0123456789xyzABCD');
+  assert.equal(res.status, 404);
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  const html = await res.text();
+  assert.match(html, /ring your engineer/i);
+  assert.match(html, /history\.back\(\)/);
+  const b = setup({ exe: false });
+  const s = b.hub.sessions.create('once');
+  const res2 = await b.call(`/api/remote/download/${s.token}`);
+  assert.equal(res2.status, 503);
+  assert.match(res2.headers.get('content-type'), /text\/html/);
+});

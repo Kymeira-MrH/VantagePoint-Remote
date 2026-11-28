@@ -8,7 +8,6 @@ const MSG = Object.freeze({
   badCode: 'Code not valid. Check the 6 digits with your engineer.',
   tooMany: 'Too many tries. Please wait 15 minutes or ring your engineer.',
   badMode: 'Choose Use once or Keep on this PC.',
-  noDownload: 'Download unavailable. Please ring your engineer.',
 });
 const REPORT_PREFIX = '/r'; // short: it is inside the RustDesk file name
 const { TOKEN_RE } = require('./core/sessions');
@@ -91,10 +90,22 @@ async function postCode(request, { settings, hub }, cors) {
   return json(200, body.mode === 'keep' ? { download, keepToken: session.token } : { download }, cors);
 }
 
+/** Downloads are opened by the browser, so failures must be a page the client can read and leave. */
+function downloadErrorPage(status, message) {
+  const html = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Remote support</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1a1816;color:#ece7de;font:16px/1.5 system-ui,sans-serif;padding:16px}
+main{max-width:420px}a{color:#f5b335}</style></head>
+<body><main><h1>Download not available</h1><p>${message}</p><p><a href="#" onclick="history.back();return false">Go back</a></p></main></body></html>`;
+  return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
 async function download(token, { settings, hub, getExe }) {
-  if (!TOKEN_RE.test(token) || !hub.sessions.get(token)) return json(404, { error: 'Not found' });
+  if (!TOKEN_RE.test(token) || !hub.sessions.get(token)) {
+    return downloadErrorPage(404, 'This download link has expired. Please ring your engineer for a new code.');
+  }
   const exe = await getExe();
-  if (!exe) return json(503, { error: MSG.noDownload });
+  if (!exe) return downloadErrorPage(503, 'The download is not available right now. Please ring your engineer.');
   const name = encodeRustdeskName(`${settings.publicBaseUrl}${REPORT_PREFIX}/${token}`);
   return new Response(exe.body, {
     status: 200,
