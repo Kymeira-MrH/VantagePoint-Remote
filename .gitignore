@@ -1,0 +1,8 @@
+dev-server/node_modules/
+dev-server/meshcentral-data/
+dev-server/meshcentral-files/
+dev-server/dev-admin.txt
+spike/mock-api.log
+server/data/
+server/vendor/*.exe
+node_modules/
