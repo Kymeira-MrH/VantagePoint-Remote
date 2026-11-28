@@ -82,7 +82,7 @@
 
   function stateText(s) {
     if (s.state === 'online') return ['Online · ready to connect', 'live'];
-    if (s.state === 'installed') return ['RustDesk installed on their PC · connect when they are ready', 'live'];
+    if (s.state === 'installed') return ['Not reporting · if RustDesk is installed there, Connect works (they click Accept)', 'stale'];
     if (s.state === 'waiting') return ['Waiting for RustDesk to open on their PC…', 'stale'];
     return [`RustDesk is closed on their PC (${ago(s.lastSeen)}) · ask them to open it`, 'stale'];
   }
@@ -106,7 +106,7 @@
   }
 
   async function removeTokens(tokens, label) {
-    if (!confirm(`Remove ${label} from this list?`)) return;
+    if (!confirm(`Remove ${label} from your list?`)) return;
     try {
       for (const t of tokens) await api(`/sessions/${t}`, { method: 'DELETE' }).catch(() => {});
       refresh();
@@ -117,7 +117,7 @@
     const li = el('li', 'row');
     const main = el('div', 'row-main');
     const title = el('div');
-    title.append(el('span', 'pc', s.hostname || 'New client'), el('span', 'mode', s.mode === 'keep' ? 'Kept' : 'Once'));
+    title.append(el('span', 'pc', s.hostname || 'New client'));
     const bits = [s.username, s.os, s.rustdeskId && `ID ${s.rustdeskId}`].filter(Boolean).join(' · ');
     const detail = el('div', 'detail', bits);
     const [text, cls] = kept ? [ago(s.lastSeen), s.lastSeen && Date.now() - s.lastSeen < STALE_MS ? 'live' : 'stale'] : stateText(s);

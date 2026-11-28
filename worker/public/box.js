@@ -202,53 +202,42 @@
     }
 
     function renderForm(errorText) {
-      const kept = keep.get();
       const input = h('input', { class: 'code', id: 'vpr-code', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '000 000', maxlength: '7', 'aria-describedby': 'vpr-msg' });
       input.addEventListener('input', () => { input.value = formatCode(cleanCode(input.value)); });
       const msg = h('p', { class: `msg${errorText ? ' err' : ''}`, id: 'vpr-msg', 'aria-live': 'polite', text: errorText || '' });
-      const radio = (value, title, desc, checked) => h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'mode', value, checked }), h('b', { text: title }), h('span', { text: desc }));
-      // Always offer both: the browser cannot know whether a kept file still exists on this PC.
-      const choices = h('fieldset', {}, h('legend', { text: 'How would you like it?' }),
-        radio('once', 'Use once', "Nothing stays on your PC. You'll download it again next time.", !kept),
-        radio('keep', 'Keep on this PC', 'Install RustDesk once. Next time just type the code and click Accept.', Boolean(kept)));
-      const keptNote = kept ? h('p', { class: 'st' }, 'RustDesk is installed on this PC from last time. ',
-        h('button', { class: 'link', type: 'button', text: 'Start fresh', onclick: () => { keep.clear(); last.clear(); renderForm(''); } })) : null;
       const go = h('button', { class: 'go', type: 'submit', text: 'Connect' });
       const form = h('form', { novalidate: true }, h('label', { class: 'lbl', for: 'vpr-code', text: 'Session code' }), input);
       form.style.display = 'grid';
       form.style.gap = '14px';
-      form.append(choices, keptNote, go, msg);
+      form.append(go, msg);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const code = cleanCode(input.value);
         if (code.length !== 6) { msg.className = 'msg err'; msg.textContent = `Enter the 6 digits ${name()} gave you.`; input.focus(); return; }
-        const modeInput = form.querySelector('input[name="mode"]:checked');
         go.disabled = true;
         msg.className = 'msg';
         msg.textContent = 'Checking…';
-        const mode = modeInput ? modeInput.value : 'once';
-        await submit(code, mode, mode === 'keep' ? kept : null);
+        await submit(code);
       });
       const hours = status && !status.open ? h('p', { class: 'st', text: 'Outside our usual hours, but if we gave you a code you can go ahead.' }) : null;
       render(hours, h('p', { text: `${name()} gives you a 6-digit code on the phone. Enter it here to let ${name()} help you.` }), form);
       input.focus();
     }
 
-    async function submit(code, mode, keptToken) {
+    async function submit(code) {
       let res;
       let body = {};
       try {
-        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode, keepToken: keptToken || undefined, lastToken: last.get() || undefined }) });
+        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode: 'keep', lastToken: last.get() || undefined }) });
         body = await res.json().catch(() => ({}));
       } catch {
         return renderForm(`Can't reach remote support right now. Please ring ${name()}.`);
       }
+      const returning = Boolean(last.get());
       const out = outcome(res.status, body);
       if (out.state === 'error') return renderForm(out.message);
-      if (out.state === 'open') return renderOpen(out.keepToken);
-      if (out.keepToken) keep.set(out.keepToken);
       if (out.lastToken) last.set(out.lastToken);
-      return renderDownload(out.download, Boolean(out.keepToken));
+      return renderDownload(out.download, returning);
     }
 
     function startDownload(path) {
@@ -259,27 +248,16 @@
       a.remove();
     }
 
-    function renderDownload(path, isKeep) {
+    function renderDownload(path, returning) {
       startDownload(path);
       const steps = h('ol', {},
-        h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), '). If RustDesk is already open on your PC, you can skip this.'),
-        h('li', { text: 'If Windows asks, click Run.' }),
-        isKeep ? h('li', {}, 'In RustDesk, click ', h('b', { text: 'Install' }), ' so it is ready next time.') : h('li', { text: 'Do not click Install. Nothing needs installing.' }),
-        h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'));
+        returning ? h('li', {}, 'RustDesk already installed or open on this PC? Skip the download and just wait for ', h('b', { text: 'Accept' }), '.') : null,
+        h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), '). If Windows asks, click Run.'),
+        h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'),
+        h('li', {}, 'Optional: click ', h('b', { text: 'Install' }), ' in RustDesk so it is ready next time.'));
       render(
         h('p', { text: 'Your download has started.' }), steps,
         h('button', { class: 'link', type: 'button', text: "Download didn't start? Try again", onclick: () => startDownload(path) }),
-      );
-    }
-
-    function renderOpen(token) {
-      render(
-        h('p', {}, 'Thanks. ', h('b', { text: name() }), ' can see you are asking for help.'),
-        h('a', { class: 'go', href: 'rustdesk://', text: 'Open RustDesk' }),
-        h('ol', {},
-          h('li', { text: 'RustDesk may already be running; if not, click Open RustDesk (or open it from the Start menu).' }),
-          h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.')),
-        h('button', { class: 'link', type: 'button', text: 'RustDesk not on this PC any more? Download it', onclick: () => renderDownload(`/api/remote/download/${token}`, true) }),
       );
     }
 
