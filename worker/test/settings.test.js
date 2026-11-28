@@ -43,7 +43,7 @@ test('rejects a PUBLIC_BASE_URL long enough to make the RustDesk file name too l
 });
 
 test('POWERED_BY=0 turns the footer off; DEV_NO_AUTH=1 is read', () => {
-  const s = readSettings({ ...ENV, POWERED_BY: '0', DEV_NO_AUTH: '1' });
+  const s = readSettings({ ...ENV, POWERED_BY: '0', DEV_NO_AUTH: '1', PUBLIC_BASE_URL: 'http://127.0.0.1:8787' });
   assert.equal(s.poweredBy, false);
   assert.equal(s.devNoAuth, true);
 });
@@ -73,4 +73,8 @@ test('isOpenNow uses UK time with an exclusive close', () => {
   assert.equal(isOpenNow(hours, new Date('2026-11-28T12:00:00Z')), false, 'Sat');
   assert.equal(isOpenNow(hours, new Date('2026-06-01T08:30:00Z')), true, 'Mon 09:30 BST');
   assert.equal(isOpenNow(hours, new Date('2026-06-01T07:30:00Z')), false, 'Mon 08:30 BST');
+});
+
+test('DEV_NO_AUTH=1 is refused on a real https address (would open the admin page to everyone)', () => {
+  assert.throws(() => readSettings({ ...ENV, DEV_NO_AUTH: '1' }), /DEV_NO_AUTH/);
 });

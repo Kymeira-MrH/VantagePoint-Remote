@@ -50,6 +50,9 @@ function checkNameFits(url) {
 
 function parseBaseUrl(env, devNoAuth) {
   const url = required(env, 'PUBLIC_BASE_URL').replace(/\/+$/, '');
+  if (devNoAuth && !LOCAL_URL_RE.test(url)) {
+    throw new Error('Setting DEV_NO_AUTH=1 is only for local testing (http://127.0.0.1); remove it on a live site');
+  }
   if (url.startsWith('https://')) return checkNameFits(url);
   if (devNoAuth && LOCAL_URL_RE.test(url)) return checkNameFits(url);
   throw new Error('Setting PUBLIC_BASE_URL must start with https://');

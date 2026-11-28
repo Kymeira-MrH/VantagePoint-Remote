@@ -47,7 +47,7 @@ test('signed-in email not in ADMIN_EMAILS -> 403', async () => {
 });
 
 test('DEV_NO_AUTH=1 allows local use without Access', async () => {
-  const env = { ...ENV, DEV_NO_AUTH: '1', ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '' };
+  const env = { ...ENV, DEV_NO_AUTH: '1', PUBLIC_BASE_URL: 'http://127.0.0.1:8787', ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '' };
   const { call } = setup({ env });
   assert.equal((await call('/remote/admin/api/sessions', {}, null)).status, 200);
 });
