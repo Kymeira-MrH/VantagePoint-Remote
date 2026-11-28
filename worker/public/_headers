@@ -1,0 +1,4 @@
+/remote/admin/*
+  Cache-Control: no-cache
+/box.js
+  Cache-Control: no-cache
