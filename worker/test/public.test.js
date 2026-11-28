@@ -13,7 +13,7 @@ const EXE = new TextEncoder().encode('MZ-fake-rustdesk');
 const SETTINGS = readSettings({
   PUBLIC_BASE_URL: BASE, ALLOWED_ORIGINS: 'https://www.example.com', ENGINEER_NAME: 'Ashley',
   ENGINEER_PHONE: '01234 567890', BRAND_TITLE: 'Boondock Remote Support', HOURS: '0-6 00:00-23:59',
-  ADMIN_EMAILS: 'a@example.com', RUSTDESK_SHA256: 'x',
+  ADMIN_EMAILS: 'a@example.com', RUSTDESK_SHA256: 'x', ACCESS_TEAM_DOMAIN: 't.cloudflareaccess.com', ACCESS_AUD: 'a',
 });
 
 function setup({ exe = true } = {}) {

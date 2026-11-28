@@ -14,6 +14,14 @@ const ENV = Object.freeze({
   HOURS: '1-5 09:00-17:30',
   ADMIN_EMAILS: 'Ashley@Example.com',
   RUSTDESK_SHA256: 'ABC123',
+  ACCESS_TEAM_DOMAIN: 'https://boondock.cloudflareaccess.com/',
+  ACCESS_AUD: 'aud-1',
+});
+
+test('reads Access settings, normalising the team domain', () => {
+  const s = readSettings(ENV);
+  assert.equal(s.accessTeamDomain, 'boondock.cloudflareaccess.com');
+  assert.equal(s.accessAud, 'aud-1');
 });
 
 test('reads settings with defaults', () => {

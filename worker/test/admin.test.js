@@ -1,0 +1,100 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { handleAdmin } = require('../src/admin');
+const { readSettings } = require('../src/settings');
+const { createCodeStore } = require('../src/core/codes');
+const { createLimiter } = require('../src/core/rate-limit');
+const { createSessionCore } = require('../src/core/sessions');
+
+const BASE = 'https://remote.example.com';
+const ENV = {
+  PUBLIC_BASE_URL: BASE, ALLOWED_ORIGINS: 'https://www.example.com', ENGINEER_NAME: 'Ashley',
+  ENGINEER_PHONE: '01234 567890', BRAND_TITLE: 'Boondock Remote Support', HOURS: '1-5 09:00-17:30',
+  ADMIN_EMAILS: 'ashley@example.com', RUSTDESK_SHA256: 'x',
+  ACCESS_TEAM_DOMAIN: 'boondock.cloudflareaccess.com', ACCESS_AUD: 'aud-1',
+};
+
+function setup({ env = ENV, email = 'ashley@example.com' } = {}) {
+  const settings = readSettings(env);
+  const hub = { codes: createCodeStore(), limiter: createLimiter(), sessions: createSessionCore() };
+  const verify = async (jwt) => (jwt === 'valid-jwt' ? email : null);
+  const serveAsset = async () => new Response('<html>admin</html>', { headers: { 'Content-Type': 'text/html' } });
+  const call = (path, init = {}, jwt = 'valid-jwt') => handleAdmin(
+    new Request(`${BASE}${path}`, { ...init, headers: { ...(jwt ? { 'cf-access-jwt-assertion': jwt } : {}), ...(init.headers || {}) } }),
+    { settings, hub, verify, serveAsset },
+  );
+  return { hub, call };
+}
+
+test('no Access token -> 403 and no data', async () => {
+  const { call } = setup();
+  const res = await call('/remote/admin/api/sessions', {}, null);
+  assert.equal(res.status, 403);
+  assert.ok(!(await res.text()).includes('token'));
+  assert.equal((await call('/remote/admin/', {}, null)).status, 403);
+});
+
+test('a spoofed email header without a valid token is refused', async () => {
+  const { call } = setup();
+  const res = await call('/remote/admin/api/sessions', { headers: { 'cf-access-authenticated-user-email': 'ashley@example.com' } }, 'forged');
+  assert.equal(res.status, 403);
+});
+
+test('signed-in email not in ADMIN_EMAILS -> 403', async () => {
+  const { call } = setup({ email: 'someone@else.com' });
+  assert.equal((await call('/remote/admin/api/sessions')).status, 403);
+});
+
+test('DEV_NO_AUTH=1 allows local use without Access', async () => {
+  const env = { ...ENV, DEV_NO_AUTH: '1', ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '' };
+  const { call } = setup({ env });
+  assert.equal((await call('/remote/admin/api/sessions', {}, null)).status, 200);
+});
+
+test('ACCESS settings are required unless DEV_NO_AUTH=1', () => {
+  assert.throws(() => readSettings({ ...ENV, ACCESS_AUD: '' }), /ACCESS_AUD required/);
+  assert.throws(() => readSettings({ ...ENV, ACCESS_TEAM_DOMAIN: '' }), /ACCESS_TEAM_DOMAIN required/);
+});
+
+test('page is served to the engineer', async () => {
+  const { call } = setup();
+  const res = await call('/remote/admin/');
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /admin/);
+});
+
+test('new code is redeemable by the client', async () => {
+  const { hub, call } = setup();
+  const res = await call('/remote/admin/api/new-code', { method: 'POST' });
+  assert.equal(res.status, 200);
+  const { code, expiresAt } = await res.json();
+  assert.match(code, /^\d{6}$/);
+  assert.ok(expiresAt > Date.now());
+  assert.deepEqual(hub.codes.redeem(code), { ok: true });
+});
+
+test('sessions lists clients asking for help and all kept clients', async () => {
+  const { hub, call } = setup();
+  const once = hub.sessions.create('once');
+  hub.sessions.report(once.token, 'sysinfo', { id: '111', hostname: 'ONCE-PC' });
+  const kept = hub.sessions.create('keep');
+  const body = await (await call('/remote/admin/api/sessions')).json();
+  assert.deepEqual(body.asking.map((s) => s.token).sort(), [once.token, kept.token].sort());
+  assert.deepEqual(body.kept.map((s) => s.token), [kept.token]);
+  assert.equal(body.asking.find((s) => s.token === once.token).hostname, 'ONCE-PC');
+});
+
+test('delete removes a kept client', async () => {
+  const { hub, call } = setup();
+  const kept = hub.sessions.create('keep');
+  assert.equal((await call(`/remote/admin/api/sessions/${kept.token}`, { method: 'DELETE' })).status, 204);
+  assert.equal(hub.sessions.get(kept.token), undefined);
+  assert.equal((await call(`/remote/admin/api/sessions/${kept.token}`, { method: 'DELETE' })).status, 404);
+});
+
+test('cross-site POST is refused', async () => {
+  const { call } = setup();
+  const res = await call('/remote/admin/api/new-code', { method: 'POST', headers: { origin: 'https://evil.example' } });
+  assert.equal(res.status, 403);
+});

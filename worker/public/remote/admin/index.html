@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Remote support · Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="top">
+  <img id="logo" class="logo" alt="" hidden>
+  <div>
+    <h1 id="title">Remote support</h1>
+    <p class="sub">Admin · <span id="who"></span></p>
+  </div>
+</header>
+
+<main>
+  <section class="code-card" aria-labelledby="codeHead">
+    <h2 id="codeHead">Give a client a code</h2>
+    <p class="hint">Read the code to your client. They type it in the Remote support box on your website. It works once and lasts 15 minutes.</p>
+    <div class="code-row">
+      <output id="code" class="code" aria-live="polite">— — —</output>
+      <div class="code-actions">
+        <button id="newCode" class="btn btn-accent" type="button">New code</button>
+        <button id="copyCode" class="btn" type="button" disabled>Copy</button>
+      </div>
+    </div>
+    <p id="codeMeta" class="meta"></p>
+  </section>
+
+  <section aria-labelledby="askHead">
+    <h2 id="askHead">Asking for help</h2>
+    <ul id="asking" class="list"></ul>
+    <p id="askingEmpty" class="empty">Nobody yet. Give your client a code and wait here — they appear within a few seconds of opening RustDesk.</p>
+  </section>
+
+  <section aria-labelledby="keptHead">
+    <h2 id="keptHead">Clients who kept RustDesk</h2>
+    <ul id="kept" class="list"></ul>
+    <p id="keptEmpty" class="empty">None yet.</p>
+  </section>
+
+  <p id="error" class="error" role="alert" hidden></p>
+</main>
+
+<footer class="foot">
+  <span id="powered">Powered by VP Remote · VantagePoint Networks</span>
+  · Connect needs <a href="https://rustdesk.com/" rel="noopener">RustDesk</a> installed on this PC.
+</footer>
+<script src="admin.js" defer></script>
+</body>
+</html>

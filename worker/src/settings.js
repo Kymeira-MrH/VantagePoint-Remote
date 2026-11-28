@@ -73,6 +73,8 @@ function readSettings(env) {
     rustdeskSha256: required(env, 'RUSTDESK_SHA256').toLowerCase(),
     poweredBy: str(env, 'POWERED_BY') !== '0',
     devNoAuth,
+    accessTeamDomain: devNoAuth ? str(env, 'ACCESS_TEAM_DOMAIN') : required(env, 'ACCESS_TEAM_DOMAIN').replace(/^https:\/\//, '').replace(/\/+$/, ''),
+    accessAud: devNoAuth ? str(env, 'ACCESS_AUD') : required(env, 'ACCESS_AUD'),
   });
 }
 
