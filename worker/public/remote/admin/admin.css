@@ -51,6 +51,8 @@ h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 600; letter-spacing: .01em;
 .stale { color: var(--warn); }
 .row-actions { display: flex; gap: 8px; }
 .error { color: var(--warn); }
+.setup { margin: -16px 0 0; color: var(--muted); font-size: .9rem; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.setup a:not(.btn) { color: var(--muted); }
 .log { list-style: none; margin: 0; padding: 0; font: .85rem/1.6 var(--mono); color: var(--muted); max-height: 320px; overflow: auto; border-top: 1px solid var(--line); }
 .log li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .foot { max-width: 960px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 32px; color: var(--muted); font-size: .8rem; }
