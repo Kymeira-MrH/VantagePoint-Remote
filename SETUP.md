@@ -37,24 +37,25 @@ Workers > vp-remote > **Settings > Variables and Secrets**. Edit these, then **D
 | `BRAND_LOGO_URL` | Optional: an `https://` link to your logo |
 | `BRAND_ACCENT` | Optional: your colour, e.g. `#f5b335` |
 | `HOURS` | Days and hours, e.g. `1-5 09:00-17:30` (0 = Sunday) |
-| `ADMIN_EMAILS` | Your email (the one you sign in with in step 4) |
-| `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` | From step 4 |
 
 Leave `RUSTDESK_SHA256` as it is: it makes sure only the genuine RustDesk is ever given to your clients.
 
-## 4. Lock your admin page
+## 4. Set your admin username and password
 Your admin page (`/remote/admin`) is where you make codes. Only you should be able to open it.
-1. Cloudflare dashboard > **Zero Trust** (free plan; pick a team name if asked).
-2. **Access > Applications > Add an application > Self-hosted.**
-3. Domain: your address from step 2. Path: `remote/admin`. **(confirm)**
-4. Policy: **Allow**, rule **Emails**, your email address.
-5. Save. Open the application and copy its **Application Audience (AUD) Tag** into `ACCESS_AUD`.
-6. **Settings > Custom pages** (or the top of Zero Trust) shows your team domain,
-   e.g. `yourteam.cloudflareaccess.com`: put it in `ACCESS_TEAM_DOMAIN`. **(confirm)**
-7. Deploy again (step 3).
+1. Workers & Pages > vp-remote > **Settings > Variables and Secrets > Add**.
+2. **Type: Text**, name `ADMIN_USER`, value: the username you want (e.g. `ashley`).
+3. **Add** again: **Type: Secret**, name `ADMIN_PASSWORD`, value: your password (10 or more characters).
+   A secret is stored encrypted and can never be read back, only replaced.
+4. Click **Deploy**.
 
-Check: open `https://<your address>/remote/admin/` in a private window. Cloudflare should ask for your email
-and send a code. After signing in you see **Give a client a code**.
+Check: open `https://<your address>/remote/admin/`. You should see a sign-in page; after signing in you see
+**Give a client a code**. You stay signed in on that browser for 30 days; **Sign out** returns to your website.
+Five wrong passwords from one address lock sign-in for 15 minutes.
+
+To change your password later, replace the `ADMIN_PASSWORD` secret the same way (this signs you out everywhere).
+
+(Advanced, optional: instead of a password you can protect `/remote/admin` with Cloudflare Zero Trust Access
+and set `ADMIN_EMAILS`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. Leave `ADMIN_PASSWORD` unset to use that.)
 
 ## 5. Add the button to your website
 Paste this line just before `</body>` on every page (or in your site's footer template):
@@ -119,7 +120,7 @@ Settings you change in the Cloudflare dashboard are kept when VP Remote is updat
 - **Client never appears on your admin page**: their network may block RustDesk (some office firewalls do).
   Ask them to try from another network, or contact their IT.
 - **Mac or phone**: not supported yet; the button tells them to ring you.
-- **Admin page says Forbidden**: check `ADMIN_EMAILS`, `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` match step 4.
+- **Can't sign in**: check `ADMIN_USER` and the `ADMIN_PASSWORD` secret (step 4); after 5 wrong tries wait 15 minutes.
 
 ## What is stored
 Your clients' PC name, Windows username and RustDesk ID while they ask for help, and for clients who keep
