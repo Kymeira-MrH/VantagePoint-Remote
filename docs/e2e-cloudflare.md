@@ -19,3 +19,12 @@ local R2 holding official RustDesk 1.5.3 (`rustdesk-523ba0ef….exe`, SHA-256 ma
 
 Not yet tested (needs a second PC and the live deployment): the Connect -> Accept prompt across networks,
 keep-mode install persistence, `rustdesk://` opening the installed app from the browser, Cloudflare Access login.
+
+## VP main site (local copy, 28 Nov 2026)
+- `tools/add-header-link.py <site> <box.js URL>` adds "Remote support" after Contact in `.nav-links` and the
+  box script on 218 pages (skips 404, privacy and the two London landing pages, which have no main menu).
+- Panel opens from the header link and drops from the top right; floating button hidden; wrong code shows the
+  API error (cross-origin call from :5500 to :8787 works).
+- Header fit (Edge headless): 961 px clips the strategy-call button — **the original site clips there too**;
+  1060-1920 px fit. 1180 px: socials run off the edge — **also in the original**. Mid-size style hides Home
+  (logo links home) and tightens spacing.
