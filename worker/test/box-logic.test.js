@@ -82,3 +82,8 @@ test('box.js never reads localStorage outside keepStore', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'box.js'), 'utf8');
   assert.doesNotMatch(src, /keepStore\(root\.localStorage/);
 });
+
+test('placement: data-position="top-right" floats the button at the top right and drops the panel down', () => {
+  assert.deepEqual(placement({ hasHeaderLink: false, position: 'top-right' }), { floating: true, side: 'right', top: true });
+  assert.deepEqual(placement({ hasHeaderLink: false, position: 'top-left' }), { floating: true, side: 'left', top: true });
+});

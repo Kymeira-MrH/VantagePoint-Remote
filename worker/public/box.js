@@ -1,7 +1,7 @@
 /* VP Remote website box — "Remote support" button + panel.
  * Usage: <script src="https://<your-remote-address>/box.js" defer></script>
  * Optional: data-server="https://<your-remote-address>" (defaults to where this script came from).
- * Optional: data-position="left" puts the button bottom-left (e.g. when a chat widget is bottom-right).
+ * Optional: data-position="left" | "top-right" | "top-left" (default bottom-right); top uses data-top (default 80px).
  * Header link instead of the floating button: give any link on the page data-vp-remote-open, e.g.
  *   <a href="#remote-support" data-vp-remote-open>Remote support</a>
  * The panel then drops from the top right; data-top="72px" sets how far down (default 80px).
@@ -36,10 +36,16 @@
     };
   }
 
-  const side = (value) => (String(value || '').toLowerCase() === 'left' ? 'left' : 'right');
+  /** data-position: right (default), left, top-right, top-left. */
+  const side = (value) => (/left$/.test(String(value || '').toLowerCase()) ? 'left' : 'right');
+  const atTop = (value) => /^top-/.test(String(value || '').toLowerCase());
 
   /** A site link with data-vp-remote-open replaces the floating button; the panel then drops from the top. */
-  const placement = ({ hasHeaderLink, position }) => ({ floating: !hasHeaderLink, side: side(position), top: Boolean(hasHeaderLink) });
+  const placement = ({ hasHeaderLink, position }) => ({
+    floating: !hasHeaderLink,
+    side: side(position),
+    top: Boolean(hasHeaderLink) || atTop(position),
+  });
 
   function outcome(status, body) {
     if (status === 200 && body && body.open) return { state: 'open', keepToken: body.keepToken };
@@ -103,6 +109,8 @@
   :host(.left) .btn-open, :host(.left) .panel { right: auto; left: max(16px, calc(env(safe-area-inset-left, 0px) + 16px)); }
   :host(.no-float) .btn-open { display: none; }
   :host(.top) .panel { bottom: auto; top: var(--top, 80px); max-height: calc(100vh - var(--top, 80px) - 16px); }
+  :host(.top:not(.no-float)) .btn-open { bottom: auto; top: var(--top, 80px); }
+  :host(.top:not(.no-float)) .panel { top: calc(var(--top, 80px) + 56px); max-height: calc(100vh - var(--top, 80px) - 72px); }
   @media (prefers-reduced-motion: no-preference) { .panel:not([hidden]) { animation: rise .18s ease-out; } @keyframes rise { from { opacity: 0; transform: translateY(8px); } } }
   `;
 
