@@ -61,7 +61,7 @@ export default {
     if (pathname === '/remote/admin' || pathname.startsWith('/remote/admin/')) {
       if (pathname === '/remote/admin/login') {
         if (request.method === 'POST') return hubStub(env).fetch(new Request(request));
-        return env.ASSETS.fetch(new Request(new URL('/remote/admin/login.html', request.url), request));
+        return env.ASSETS.fetch(request); // static assets serve login.html at /remote/admin/login
       }
       if (pathname === '/remote/admin/logout') return loginMod.handleLogout(settings);
       if (request.method === 'GET' && PUBLIC_ADMIN_FILES.has(pathname)) return env.ASSETS.fetch(request);
