@@ -88,8 +88,13 @@ async function postCode(request, { settings, hub }, cors) {
   const keepToken = token(body.keepToken);
   const kept = keepToken ? hub.sessions.get(keepToken) : undefined;
   if (kept && kept.mode === 'keep' && hub.sessions.ask(keepToken)) return json(200, { open: true, keepToken }, cors);
-  // A RustDesk already open on their PC still reports to their previous session: flag that one too.
+  // Browser only remembers the previous visit: if that PC is known (has a RustDesk ID), it is an installed client.
   const lastToken = token(body.lastToken);
+  const prev = lastToken ? hub.sessions.get(lastToken) : undefined;
+  if (prev && prev.mode === 'keep' && prev.rustdeskId && hub.sessions.ask(lastToken)) {
+    return json(200, { open: true, keepToken: lastToken }, cors);
+  }
+  // A RustDesk already open on their PC still reports to their previous session: flag that one too.
   if (lastToken) hub.sessions.ask(lastToken);
   const session = hub.sessions.create(body.mode);
   const download = `${PREFIX}/download/${session.token}`;

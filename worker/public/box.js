@@ -235,7 +235,7 @@
       }
       const out = outcome(res.status, body);
       if (out.state === 'error') return renderForm(out.message);
-      if (out.state === 'open') return renderReady(out.keepToken);
+      if (out.state === 'open') { keep.set(out.keepToken); return renderReady(out.keepToken); }
       if (out.keepToken) keep.set(out.keepToken);
       if (out.lastToken) last.set(out.lastToken);
       return renderDownload(out.download, out.keepToken || out.lastToken);
@@ -276,6 +276,7 @@
       const steps = h('ol', {},
         h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), '). If Windows asks, click Run.'),
         h('li', {}, 'In RustDesk, click ', h('b', { text: 'Install' }), '. You only do this once: next time you just type the code.'),
+        h('li', {}, 'If RustDesk says the service is not running, click it to ', h('b', { text: 'start' }), ' it.'),
         h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'));
       render(
         h('p', { text: 'Your download has started.' }), steps,

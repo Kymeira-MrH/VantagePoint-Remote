@@ -258,3 +258,21 @@ test("RustDesk's connection audit messages are accepted", async () => {
   const res = await postJson(`/r/${s.token}/api/audit/conn`, { action: 'new', id: '1' });
   assert.equal(res.status, 200);
 });
+
+test('browser only remembers the previous visit of an installed PC: treated as that installed client', async () => {
+  const { hub, postJson } = setup();
+  const prev = hub.sessions.create('keep');
+  hub.sessions.report(prev.token, 'sysinfo', { id: '452258284', hostname: 'LAPTOP' });
+  hub.sessions.done(prev.token);
+  const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', lastToken: prev.token })).json();
+  assert.deepEqual(body, { open: true, keepToken: prev.token });
+  assert.equal(hub.sessions.list().length, 1, 'no new entry created');
+  assert.ok(hub.sessions.list({ askingOnly: true }).some((s) => s.token === prev.token));
+});
+
+test('previous visit that never got an ID still gets a fresh download', async () => {
+  const { hub, postJson } = setup();
+  const prev = hub.sessions.create('keep');
+  const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', lastToken: prev.token })).json();
+  assert.match(body.download, /^\/api\/remote\/download\//);
+});
