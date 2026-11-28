@@ -18,8 +18,11 @@ Download it from the official site, **rustdesk.com**, and install it. This is th
 ## 2. Deploy VP Remote to your Cloudflare account
 1. Sign in to Cloudflare (or create a free account).
 2. Click **Deploy to Cloudflare** on the VP Remote page.
-3. Name it `vp-remote` and click **Create and deploy**. Cloudflare creates the storage it needs for you.
-4. When it finishes, note your address, for example `https://vp-remote.yourname.workers.dev`. **(confirm)**
+3. Name it `vp-remote`. On the same form, set your admin sign-in:
+   - **ADMIN_USER**: the username you want (e.g. `ashley`)
+   - **ADMIN_PASSWORD**: your password, 10 or more characters (stored encrypted; it can be replaced, never read back)
+4. Click **Create and deploy**. Cloudflare creates the storage it needs for you.
+5. When it finishes, note your address, for example `https://vp-remote.yourname.workers.dev`. **(confirm)**
 
 Optional but recommended: use your own subdomain such as `remote.yourbusiness.co.uk`
 (Workers > vp-remote > Settings > Domains & Routes > Add > Custom domain). This needs your domain on Cloudflare.
@@ -40,22 +43,16 @@ Workers > vp-remote > **Settings > Variables and Secrets**. Edit these, then **D
 
 Leave `RUSTDESK_SHA256` as it is: it makes sure only the genuine RustDesk is ever given to your clients.
 
-## 4. Set your admin username and password
-Your admin page (`/remote/admin`) is where you make codes. Only you should be able to open it.
-1. Workers & Pages > vp-remote > **Settings > Variables and Secrets > Add**.
-2. **Type: Text**, name `ADMIN_USER`, value: the username you want (e.g. `ashley`).
-3. **Add** again: **Type: Secret**, name `ADMIN_PASSWORD`, value: your password (10 or more characters).
-   A secret is stored encrypted and can never be read back, only replaced.
-4. Click **Deploy**.
+## 4. Check your admin page
+Open `https://<your address>/remote/admin/`. You should see a sign-in page: use the username and password you set
+in step 2. Then you see **Give a client a code**. You stay signed in on that browser for 30 days;
+**Sign out** returns to your website. Five wrong passwords from one address lock sign-in for 15 minutes.
 
-Check: open `https://<your address>/remote/admin/`. You should see a sign-in page; after signing in you see
-**Give a client a code**. You stay signed in on that browser for 30 days; **Sign out** returns to your website.
-Five wrong passwords from one address lock sign-in for 15 minutes.
+Forgot it, or skipped it during setup? Workers & Pages > vp-remote > **Settings > Variables and Secrets**:
+set `ADMIN_USER` (Text) and `ADMIN_PASSWORD` (Secret), then **Deploy**. Changing the password signs you out everywhere.
 
-To change your password later, replace the `ADMIN_PASSWORD` secret the same way (this signs you out everywhere).
-
-(Advanced, optional: instead of a password you can protect `/remote/admin` with Cloudflare Zero Trust Access
-and set `ADMIN_EMAILS`, `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. Leave `ADMIN_PASSWORD` unset to use that.)
+(Advanced, optional: protect `/remote/admin` with Cloudflare Zero Trust Access instead, using `ADMIN_EMAILS`,
+`ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`, and leave `ADMIN_PASSWORD` unset.)
 
 ## 5. Add the button to your website
 Paste this line just before `</body>` on every page (or in your site's footer template):

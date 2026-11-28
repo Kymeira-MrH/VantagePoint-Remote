@@ -105,12 +105,19 @@ function createSessionCore({
     return true;
   }
 
-  /** A kept client entered a valid code: show them as asking for help. */
+  /**
+   * A returning client entered a valid code: show their earlier session as asking for help again.
+   * Kept sessions are asked for askTtlMs; a still-valid use-once session is also extended, so a RustDesk
+   * that is already open on their PC (reporting to that session) appears on the engineer's page.
+   */
   function ask(token) {
     expireOld();
     const s = sessions.get(token);
-    if (!s || s.mode !== 'keep') return false;
-    const updated = Object.freeze({ ...s, askingUntil: now() + askTtlMs });
+    if (!s) return false;
+    const t = now();
+    const updated = Object.freeze(s.mode === 'keep'
+      ? { ...s, askingUntil: t + askTtlMs }
+      : { ...s, expiresAt: t + onceTtlMs, askingUntil: t + onceTtlMs });
     put(updated);
     log('asked', updated, { hostname: updated.hostname });
     saveAll();

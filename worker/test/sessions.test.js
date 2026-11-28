@@ -105,11 +105,28 @@ test('asking expires after 2 h', () => {
   assert.ok(core.get(s.token), 'kept client itself remains');
 });
 
-test('ask on a once or unknown token returns false', () => {
+test('ask on an unknown token returns false', () => {
   const { core } = setup();
-  const once = core.create('once');
-  assert.equal(core.ask(once.token), false);
   assert.equal(core.ask('Abc_-0123456789xyzABCD'), false);
+});
+
+test('ask on a still-valid once session marks it asking again and extends it 2 h', () => {
+  const { core, advance, now } = setup();
+  const once = core.create('once');
+  advance(100 * MIN);
+  assert.equal(core.ask(once.token), true);
+  const got = core.get(once.token);
+  assert.equal(got.expiresAt, now() + 120 * MIN);
+  assert.equal(got.askingUntil, now() + 120 * MIN);
+  advance(119 * MIN);
+  assert.ok(core.get(once.token), 'still there 3h39m after creation because it was asked again');
+});
+
+test('ask on an expired once session returns false', () => {
+  const { core, advance } = setup();
+  const once = core.create('once');
+  advance(120 * MIN + 1);
+  assert.equal(core.ask(once.token), false);
 });
 
 test('remove deletes a kept client and reports the new list', () => {

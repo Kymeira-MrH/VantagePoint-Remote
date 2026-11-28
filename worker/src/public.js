@@ -83,11 +83,18 @@ async function postCode(request, { settings, hub }, cors) {
     hub.limiter.fail(ip);
     return json(400, { error: MSG.badCode }, cors);
   }
-  const keepToken = typeof body.keepToken === 'string' && TOKEN_RE.test(body.keepToken) ? body.keepToken : null;
-  if (keepToken && hub.sessions.ask(keepToken)) return json(200, { open: true, keepToken }, cors);
+  const token = (v) => (typeof v === 'string' && TOKEN_RE.test(v) ? v : null);
+  const keepToken = token(body.keepToken);
+  const kept = keepToken ? hub.sessions.get(keepToken) : undefined;
+  if (kept && kept.mode === 'keep' && hub.sessions.ask(keepToken)) return json(200, { open: true, keepToken }, cors);
+  // A RustDesk already open on their PC still reports to their previous session: flag that one too.
+  const lastToken = token(body.lastToken);
+  if (lastToken) hub.sessions.ask(lastToken);
   const session = hub.sessions.create(body.mode);
   const download = `${PREFIX}/download/${session.token}`;
-  return json(200, body.mode === 'keep' ? { download, keepToken: session.token } : { download }, cors);
+  return json(200, body.mode === 'keep'
+    ? { download, keepToken: session.token, lastToken: session.token }
+    : { download, lastToken: session.token }, cors);
 }
 
 /** Downloads are opened by the browser, so failures must be a page the client can read and leave. */

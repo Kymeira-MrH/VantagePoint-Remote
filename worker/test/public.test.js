@@ -207,3 +207,29 @@ test('the bare address forwards visitors to the engineer website', () => {
   assert.equal(res.status, 302);
   assert.equal(res.headers.get('location'), 'https://www.example.com');
 });
+
+test('returning use-once client: previous session asking again AND a fresh download', async () => {
+  const { hub, postJson } = setup();
+  const prev = hub.sessions.create('once');
+  hub.sessions.report(prev.token, 'sysinfo', { id: '452258284', hostname: 'LAPTOP' });
+  const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'once', lastToken: prev.token })).json();
+  assert.match(body.download, /^\/api\/remote\/download\//);
+  assert.notEqual(body.download.split('/').pop(), prev.token);
+  assert.equal(body.lastToken, body.download.split('/').pop());
+  assert.ok(hub.sessions.list({ askingOnly: true }).some((s) => s.token === prev.token));
+});
+
+test('a use-once token sent as keepToken does not skip the download', async () => {
+  const { hub, postJson } = setup();
+  const prev = hub.sessions.create('once');
+  const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'once', keepToken: prev.token })).json();
+  assert.match(body.download, /^\/api\/remote\/download\//);
+});
+
+test('wrong code never re-flags a previous session', async () => {
+  const { hub, postJson } = setup();
+  const prev = hub.sessions.create('once');
+  const before = hub.sessions.get(prev.token).askingUntil;
+  await postJson('/api/remote/code', { code: '000000', mode: 'once', lastToken: prev.token });
+  assert.equal(hub.sessions.get(prev.token).askingUntil, before);
+});

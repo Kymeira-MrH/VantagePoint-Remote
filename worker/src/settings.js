@@ -79,7 +79,7 @@ function readSettings(env) {
   const adminPassword = str(env, 'ADMIN_PASSWORD');
   if (adminPassword && adminPassword.length < 10) throw new Error('Setting ADMIN_PASSWORD must be at least 10 characters');
   const adminEmails = list(env, 'ADMIN_EMAILS').map((e) => e.toLowerCase());
-  if (adminEmails.length === 0 && !adminPassword) throw new Error('Setting ADMIN_EMAILS required');
+  // Neither ADMIN_PASSWORD nor ADMIN_EMAILS: the site still runs, and the admin page stays locked until one is set.
   const allowedOrigins = list(env, 'ALLOWED_ORIGINS').map((o) => o.replace(/\/+$/, ''));
   if (allowedOrigins.length === 0) throw new Error('Setting ALLOWED_ORIGINS required');
   return Object.freeze({

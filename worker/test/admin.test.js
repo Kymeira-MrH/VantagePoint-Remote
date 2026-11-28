@@ -125,3 +125,9 @@ test('password mode: only the signed-in admin user gets in', async () => {
   const other = setup({ env, email: 'someone' });
   assert.equal((await other.call('/remote/admin/api/sessions')).status, 403);
 });
+
+test('no password and no Access emails: the admin page stays locked', async () => {
+  const env = { ...ENV, ADMIN_EMAILS: '', ADMIN_PASSWORD: '', ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '' };
+  const { call } = setup({ env, email: 'admin' });
+  assert.equal((await call('/remote/admin/api/sessions')).status, 403);
+});

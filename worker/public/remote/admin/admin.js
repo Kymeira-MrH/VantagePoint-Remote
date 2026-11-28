@@ -80,36 +80,63 @@
     return n;
   }
 
+  function stateText(s) {
+    if (s.state === 'online') return ['Online · ready to connect', 'live'];
+    if (s.state === 'waiting') return ['Waiting for RustDesk to open on their PC…', 'stale'];
+    return [`RustDesk is closed on their PC (${ago(s.lastSeen)}) · ask them to open it`, 'stale'];
+  }
+
+  function showConnectHelp(s) {
+    const id = String(s.rustdeskId);
+    try { navigator.clipboard.writeText(id); } catch { /* clipboard may be blocked */ }
+    const box = $('connectHelp');
+    const item = (...parts) => { const li = el('li'); li.append(...parts); return li; };
+    const b = (t) => el('b', '', t);
+    box.replaceChildren(
+      el('p', '', `Connecting to ${s.hostname || 'their PC'} · ID ${id.replace(/(\d{3})(?=\d)/g, '$1 ')} (copied)`),
+      el('ol', ''),
+    );
+    box.lastChild.append(
+      item('RustDesk opens on this PC. If it shows a ', b('password'), ' box, leave it open: they click ', b('Accept'), ' on their PC and you are in.'),
+      item('Nothing opened? RustDesk is not installed on this PC: use ', b('Download RustDesk for Windows'), ' above, run it, click ', b('Install'), ', then Connect again. Or open RustDesk and paste the ID.'),
+      item(b('"ID does not exist"'), '? Your RustDesk uses another server. In RustDesk: ', b('≡ → Settings → Network → ID/Relay server'), ', clear every box, OK.'),
+    );
+    box.hidden = false;
+  }
+
+  async function removeTokens(tokens, label) {
+    if (!confirm(`Remove ${label} from this list?`)) return;
+    try {
+      for (const t of tokens) await api(`/sessions/${t}`, { method: 'DELETE' }).catch(() => {});
+      refresh();
+    } catch (e) { showError(e.message); }
+  }
+
   function row(s, { kept }) {
     const li = el('li', 'row');
     const main = el('div', 'row-main');
     const title = el('div');
-    title.append(el('span', 'pc', s.hostname || 'Waiting for RustDesk to open…'), el('span', 'mode', s.mode === 'keep' ? 'Kept' : 'Once'));
-    const live = s.lastSeen && Date.now() - s.lastSeen < STALE_MS;
+    title.append(el('span', 'pc', s.hostname || 'New client'), el('span', 'mode', s.mode === 'keep' ? 'Kept' : 'Once'));
     const bits = [s.username, s.os, s.rustdeskId && `ID ${s.rustdeskId}`].filter(Boolean).join(' · ');
     const detail = el('div', 'detail', bits);
-    const seen = el('div', `detail ${live ? 'live' : 'stale'}`, ago(s.lastSeen));
-    main.append(title, detail, seen);
+    const [text, cls] = kept ? [ago(s.lastSeen), s.lastSeen && Date.now() - s.lastSeen < STALE_MS ? 'live' : 'stale'] : stateText(s);
+    main.append(title, detail, el('div', `detail ${cls}`, text));
     const actions = el('div', 'row-actions');
     if (!kept && s.rustdeskId) {
-      const a = el('a', 'btn btn-accent', 'Connect');
+      const a = el('a', `btn${s.online ? ' btn-accent' : ''}`, 'Connect');
       a.href = `rustdesk://connection/new/${encodeURIComponent(s.rustdeskId)}`;
+      a.addEventListener('click', () => showConnectHelp(s));
       actions.append(a);
     }
-    if (kept) {
-      const b = el('button', 'btn', 'Remove');
-      b.type = 'button';
-      b.addEventListener('click', async () => {
-        if (!confirm(`Remove ${s.hostname || 'this client'}? Next time they will need to download RustDesk again.`)) return;
-        try { await api(`/sessions/${s.token}`, { method: 'DELETE' }); refresh(); } catch (e) { showError(e.message); }
-      });
-      actions.append(b);
-    }
+    const x = el('button', 'btn', kept ? 'Remove' : 'Dismiss');
+    x.type = 'button';
+    x.addEventListener('click', () => removeTokens(kept ? [s.token] : (s.tokens || [s.token]), s.hostname || 'this client'));
+    actions.append(x);
     li.append(main, actions);
     return li;
   }
 
-  const EVENT_TEXT = { created: 'code used', 'first-report': 'connected', asked: 'asked for help (kept)', removed: 'removed', expired: 'session ended' };
+  const EVENT_TEXT = { created: 'code used', 'first-report': 'connected', asked: 'asked for help again', removed: 'removed', expired: 'session ended' };
 
   async function refreshLog() {
     try {
@@ -126,9 +153,10 @@
   async function refresh() {
     try {
       const data = await api('/sessions');
-      $('asking').replaceChildren(...data.asking.map((s) => row(s, { kept: false })));
+      const asking = window.VPRows.groupAsking(data.asking, Date.now());
+      $('asking').replaceChildren(...asking.map((s) => row(s, { kept: false })));
       $('kept').replaceChildren(...data.kept.map((s) => row(s, { kept: true })));
-      $('askingEmpty').hidden = data.asking.length > 0;
+      $('askingEmpty').hidden = asking.length > 0;
       $('keptEmpty').hidden = data.kept.length > 0;
       showError('');
     } catch (e) {

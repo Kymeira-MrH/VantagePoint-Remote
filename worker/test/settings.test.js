@@ -58,7 +58,6 @@ test('rejects missing or bad settings with the setting name', () => {
   assert.throws(() => readSettings({ ...ENV, BRAND_ACCENT: 'red' }), /BRAND_ACCENT/);
   assert.throws(() => readSettings({ ...ENV, HOURS: 'weekdays' }), /HOURS/);
   assert.throws(() => readSettings({ ...ENV, BRAND_LOGO_URL: 'http://x/logo.png' }), /BRAND_LOGO_URL/);
-  assert.throws(() => readSettings({ ...ENV, ADMIN_EMAILS: '' }), /ADMIN_EMAILS required/);
 });
 
 test('local dev may use an http localhost base URL only with DEV_NO_AUTH=1', () => {
@@ -90,7 +89,7 @@ test('password sign-in: ADMIN_PASSWORD makes ADMIN_EMAILS optional; ADMIN_USER d
   assert.equal(s.adminPassword, 'a long secret pass');
   assert.equal(s.adminUser, 'admin');
   assert.equal(readSettings({ ...ENV, ADMIN_USER: 'Hak', ADMIN_PASSWORD: 'x'.repeat(12) }).adminUser, 'hak');
-  assert.throws(() => readSettings({ ...ENV, ADMIN_EMAILS: '' }), /ADMIN_EMAILS required/);
+  assert.doesNotThrow(() => readSettings({ ...ENV, ADMIN_EMAILS: '' }), 'no sign-in configured: site starts, admin stays locked');
 });
 
 test('a short admin password is refused', () => {

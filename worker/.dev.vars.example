@@ -1,0 +1,3 @@
+# Secrets for VP Remote. The Deploy to Cloudflare button asks for these during setup.
+# Your admin page password (10 or more characters). Stored encrypted; it can be replaced but never read back.
+ADMIN_PASSWORD=

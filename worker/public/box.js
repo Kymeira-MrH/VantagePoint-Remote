@@ -11,6 +11,7 @@
   'use strict';
 
   const KEEP_KEY = 'vpRemoteKeep';
+  const LAST_KEY = 'vpRemoteLast';
   const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
   const GENERIC_ERROR = 'Something went wrong. Please ring your engineer.';
 
@@ -49,7 +50,7 @@
 
   function outcome(status, body) {
     if (status === 200 && body && body.open) return { state: 'open', keepToken: body.keepToken };
-    if (status === 200 && body && body.download) return { state: 'download', download: body.download, keepToken: body.keepToken || null };
+    if (status === 200 && body && body.download) return { state: 'download', download: body.download, keepToken: body.keepToken || null, lastToken: body.lastToken || null };
     const message = body && typeof body.error === 'string' ? body.error : GENERIC_ERROR;
     return { state: 'error', message };
   }
@@ -64,6 +65,7 @@
   if (!server) return;
   const api = `${server}/api/remote`;
   const keep = keepStore(() => root.localStorage, KEEP_KEY);
+  const last = keepStore(() => root.localStorage, LAST_KEY);
 
   const CSS = `
   :host { all: initial; --accent: #f5b335; --bg: #1a1816; --line: #4a4234; --ink: #ece7de; --muted: #b3ab9e; --dim: #8a8377; --ok: #7fc38a; --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace; --head: var(--font); --accent-ink: #1a1408; --radius: 12px; --radius-sm: 10px; --radius-btn: 999px; }
@@ -234,7 +236,7 @@
       let res;
       let body = {};
       try {
-        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode, keepToken: keptToken || undefined }) });
+        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode, keepToken: keptToken || undefined, lastToken: last.get() || undefined }) });
         body = await res.json().catch(() => ({}));
       } catch {
         return renderForm(`Can't reach remote support right now. Please ring ${name()}.`);
@@ -243,6 +245,7 @@
       if (out.state === 'error') return renderForm(out.message);
       if (out.state === 'open') return renderOpen(out.keepToken);
       if (out.keepToken) keep.set(out.keepToken);
+      if (out.lastToken) last.set(out.lastToken);
       return renderDownload(out.download, Boolean(out.keepToken));
     }
 
@@ -257,7 +260,7 @@
     function renderDownload(path, isKeep) {
       startDownload(path);
       const steps = h('ol', {},
-        h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), ').'),
+        h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), '). If RustDesk is already open on your PC, you can skip this.'),
         h('li', { text: 'If Windows asks, click Run.' }),
         isKeep ? h('li', {}, 'Move the file to your ', h('b', { text: 'Desktop' }), ' and keep it. Do not click Install.') : h('li', { text: 'Do not click Install. Nothing needs installing.' }),
         h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'));
