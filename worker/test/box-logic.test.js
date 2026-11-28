@@ -62,3 +62,23 @@ test('outcome maps API answers to box states', () => {
   assert.deepEqual(outcome(400, { error: 'Code not valid.' }), { state: 'error', message: 'Code not valid.' });
   assert.deepEqual(outcome(500, {}), { state: 'error', message: 'Something went wrong. Please ring your engineer.' });
 });
+
+test('keepStore works when merely reading localStorage throws (site data blocked)', () => {
+  const store = keepStore(() => { throw new Error('SecurityError'); }, 'k');
+  assert.equal(store.get(), null);
+  assert.doesNotThrow(() => store.set('Abc_-0123456789xyzABCD'));
+  assert.doesNotThrow(() => store.clear());
+});
+
+test('keepStore reads storage through a getter, so the box can start before touching localStorage', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  const store = keepStore(() => storage, 'k');
+  store.set('Abc_-0123456789xyzABCD');
+  assert.equal(store.get(), 'Abc_-0123456789xyzABCD');
+});
+
+test('box.js never reads localStorage outside keepStore', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'box.js'), 'utf8');
+  assert.doesNotMatch(src, /keepStore\(root\.localStorage/);
+});

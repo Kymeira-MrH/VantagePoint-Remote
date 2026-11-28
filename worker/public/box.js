@@ -20,16 +20,18 @@
     return /Windows NT/.test(ua) && !/Windows Phone|Mobile|Android/.test(ua);
   }
 
-  function keepStore(storage, key) {
+  /** getStorage is a function (or a storage object): reading window.localStorage itself throws when site data is blocked. */
+  function keepStore(getStorage, key) {
+    const storage = () => (typeof getStorage === 'function' ? getStorage() : getStorage);
     return {
       get() {
         try {
-          const v = storage.getItem(key);
+          const v = storage().getItem(key);
           return typeof v === 'string' && TOKEN_RE.test(v) ? v : null;
         } catch { return null; }
       },
-      set(v) { try { storage.setItem(key, v); } catch { /* private mode: keep works, just no recognition */ } },
-      clear() { try { storage.removeItem(key); } catch { /* ignore */ } },
+      set(v) { try { storage().setItem(key, v); } catch { /* blocked: keep works, just no recognition */ } },
+      clear() { try { storage().removeItem(key); } catch { /* ignore */ } },
     };
   }
 
@@ -54,7 +56,7 @@
   const server = ((script && script.dataset.server) || (script && new URL(script.src).origin) || '').replace(/\/+$/, '');
   if (!server) return;
   const api = `${server}/api/remote`;
-  const keep = keepStore(root.localStorage, KEEP_KEY);
+  const keep = keepStore(() => root.localStorage, KEEP_KEY);
 
   const CSS = `
   :host { all: initial; --accent: #f5b335; --bg: #1a1816; --line: #4a4234; --ink: #ece7de; --muted: #b3ab9e; --dim: #8a8377; --ok: #7fc38a; --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace; }
