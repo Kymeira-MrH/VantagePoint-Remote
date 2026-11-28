@@ -10,6 +10,7 @@ import accessMod from './access.js';
 import codesMod from './core/codes.js';
 import limitMod from './core/rate-limit.js';
 import sessionsMod from './core/sessions.js';
+import storeMod from './rustdesk-store.js';
 
 const { readSettings } = settingsMod;
 const { handlePublic } = publicMod;
@@ -92,14 +93,10 @@ export class RemoteHub extends DurableObject {
     });
   }
 
-  /** The pinned RustDesk build; the object name carries its SHA-256 (checked by scripts/fetch-rustdesk.mjs). */
+  /** The pinned RustDesk build (fetched from the official release and stored on first use). */
   async getExe() {
-    const obj = await this.env.RUSTDESK.get(`rustdesk-${this.settings.rustdeskSha256}.exe`);
-    if (!obj) {
-      console.error('RustDesk file for RUSTDESK_SHA256 not found in R2; run scripts/fetch-rustdesk.mjs');
-      return null;
-    }
-    return { body: obj.body, size: obj.size };
+    this.rustdesk ||= storeMod.createRustdeskStore({ bucket: this.env.RUSTDESK, sha256: this.settings.rustdeskSha256 });
+    return this.rustdesk.getExe();
   }
 
   async fetch(request) {
