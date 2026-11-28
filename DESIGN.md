@@ -41,6 +41,18 @@ Later, the same thing is made repeatable for other engineers ("VP Remote by Vant
 - **Ashley's admin page** `/remote/admin`: login, New code, clients asking for help (PC, user, kept/once,
   seen), Connect (`rustdesk://connection/new/<id>`), kept clients list, session log.
 
+## Distribution: option B (owner, 28 Nov 2026 — "I have enough to do")
+- Each engineer deploys **their own copy** to their own free Cloudflare account via a **Deploy to Cloudflare**
+  button on the public GitHub repo (Kymeira-MrH/VantagePoint-Remote). Boondock is the first deployment.
+- Setup = Deploy button -> fill name, phone, logo URL, accent colour -> upload/fetch official RustDesk ->
+  Cloudflare Access protects `/remote/admin` (engineer's email) -> paste one `<script>` line into their site.
+- VantagePoint runs nothing. No enforced sign-up, no on/off switch (code is public). Promotion instead:
+  VP products page (email + LinkedIn follow next to the Deploy button, optional), LinkedIn series, blog,
+  Boondock case study, and "Powered by VP Remote · VantagePoint Networks" on by default in every box.
+- Public repo carries only code, setup guide, licence (proposed MIT) and README. Internal notes
+  (RESEARCH.md, plans, test-PC details, business plans) stay in a private place — owner approves the
+  public file list before the first push.
+
 ## Reused from v1 (built + tested on branch phase1-server-box)
 codes.js, rate-limit.js, rustdesk-name.js, sessions logic, public API behaviour and messages, tests.
 They move from node:http/fs into the website back end (store becomes the Durable Object's storage).
@@ -51,7 +63,8 @@ The box and admin page are Boondock's (logo, colours, name, phone). Later, for o
 small "Powered by VP Remote · VantagePoint Networks".
 
 ## Non-goals (now)
-Mac clients; multi-engineer product sign-up/licensing (later, VantagePoint side); session recording.
+Mac clients; VP-hosted multi-engineer service, enforced sign-up, licence on/off (option A, declined);
+session recording.
 
 ## Open risks (unchanged, see PLAN.md gaps)
 ESET/other AV on RustDesk; office firewalls blocking RustDesk ports; installed-client "Accept only"
