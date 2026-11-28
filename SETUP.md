@@ -94,6 +94,17 @@ If your header is taller or shorter than 80 px, add `data-top="72px"` (your head
 - **Next time, if they kept it:** code, then **Open RustDesk**, then **Accept**. No download.
 - They always click **Accept**. Nobody can connect without them.
 
+## Free plan limits
+Cloudflare's free plan allows **100,000 requests a day**. Codes, downloads and your admin page use very few.
+The main use is clients who **kept** RustDesk: while their PC is switched on, RustDesk checks in about every
+15 seconds (about 2,000 check-ins in a 9-hour office day, about 5,800 if the PC is on all day).
+That means roughly **40 kept PCs on during office hours, or 15 left on day and night**, fit in the free plan.
+Above that, switch the Worker to **Workers Paid** (US$5 a month) in the Cloudflare dashboard.
+Removing a kept client on your admin page does not stop their installed RustDesk from checking in; ask them
+to uninstall RustDesk (Windows Settings > Apps) if they no longer need it.
+
+Settings you change in the Cloudflare dashboard are kept when VP Remote is updated (`keep_vars`).
+
 ## Troubleshooting
 - **Client sees "Code not valid"**: codes work once and last 15 minutes. Make a new one.
 - **"Too many tries"**: 5 wrong codes from one address blocks it for 15 minutes.

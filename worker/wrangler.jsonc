@@ -16,6 +16,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RemoteHub"] }],
   "r2_buckets": [{ "binding": "RUSTDESK", "bucket_name": "vp-remote-rustdesk" }],
   "observability": { "enabled": true },
+  // Keep the settings you edit in the Cloudflare dashboard when this Worker is redeployed or updated.
+  "keep_vars": true,
   "vars": {
     // Your public address for this Worker, e.g. https://vp-remote.<your-account>.workers.dev
     "PUBLIC_BASE_URL": "https://vp-remote.example.workers.dev",
