@@ -1,0 +1,259 @@
+/* VP Remote website box — "Remote support" button + panel.
+ * Usage: <script src="https://<your-remote-address>/box.js" defer></script>
+ * Optional: data-server="https://<your-remote-address>" (defaults to where this script came from).
+ * Runs in a shadow root so it neither inherits nor leaks page styles. Text is set with textContent only. */
+(function (root) {
+  'use strict';
+
+  const KEEP_KEY = 'vpRemoteKeep';
+  const TOKEN_RE = /^[0-9a-f]{64}$/;
+  const GENERIC_ERROR = 'Something went wrong. Please ring your engineer.';
+
+  const cleanCode = (s) => String(s || '').replace(/\D/g, '').slice(0, 6);
+  const formatCode = (s) => (s.length > 3 ? `${s.slice(0, 3)} ${s.slice(3)}` : s);
+
+  function isWindowsDesktop(ua) {
+    return /Windows NT/.test(ua) && !/Windows Phone|Mobile|Android/.test(ua);
+  }
+
+  function keepStore(storage, key) {
+    return {
+      get() {
+        try {
+          const v = storage.getItem(key);
+          return typeof v === 'string' && TOKEN_RE.test(v) ? v : null;
+        } catch { return null; }
+      },
+      set(v) { try { storage.setItem(key, v); } catch { /* private mode: keep works, just no recognition */ } },
+      clear() { try { storage.removeItem(key); } catch { /* ignore */ } },
+    };
+  }
+
+  function outcome(status, body) {
+    if (status === 200 && body && body.open) return { state: 'open', keepToken: body.keepToken };
+    if (status === 200 && body && body.download) return { state: 'download', download: body.download, keepToken: body.keepToken || null };
+    const message = body && typeof body.error === 'string' ? body.error : GENERIC_ERROR;
+    return { state: 'error', message };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { cleanCode, formatCode, isWindowsDesktop, keepStore, outcome };
+  }
+  if (typeof document === 'undefined') return;
+
+  const script = document.currentScript;
+  const server = ((script && script.dataset.server) || (script && new URL(script.src).origin) || '').replace(/\/+$/, '');
+  if (!server) return;
+  const api = `${server}/api/remote`;
+  const keep = keepStore(root.localStorage, KEEP_KEY);
+
+  const CSS = `
+  :host { all: initial; --accent: #f5b335; --bg: #1a1816; --line: #4a4234; --ink: #ece7de; --muted: #b3ab9e; --dim: #8a8377; --ok: #7fc38a; --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  .btn-open { position: fixed; z-index: 2147483000; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); display: flex; gap: 10px; align-items: center; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; cursor: pointer; font: 500 15px/1 var(--font); box-shadow: 0 18px 40px -18px rgba(0,0,0,.8); }
+  .btn-open:hover, .btn-open:focus-visible { border-color: var(--accent); outline: none; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+  .dot.open { background: var(--ok); }
+  .panel { position: fixed; z-index: 2147483001; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: grid; gap: 14px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.85); font: 400 15.5px/1.5 var(--font); }
+  .panel[hidden] { display: none; }
+  .brand { display: flex; gap: 12px; align-items: center; padding-right: 28px; }
+  .brand img { height: 36px; width: auto; }
+  h2 { margin: 0; font: 600 22px/1.2 var(--font); }
+  p { margin: 0; color: var(--muted); }
+  .st { font-size: 14px; color: var(--dim); }
+  .x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--dim); font-size: 24px; cursor: pointer; line-height: 1; }
+  .x:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+  label.lbl { font-size: 14px; color: var(--dim); }
+  input.code { background: transparent; border: 0; border-bottom: 1px solid var(--line); font: 500 30px/1 var(--mono); letter-spacing: .3em; padding: 8px 0; width: 100%; color: var(--ink); border-radius: 0; }
+  input.code:focus { outline: none; border-bottom-color: var(--accent); }
+  fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+  legend { font-size: 14px; color: var(--dim); padding: 0; margin-bottom: 6px; }
+  .choice { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .choice:has(input:checked) { border-color: var(--accent); }
+  .choice input { margin: 4px 0 0; accent-color: var(--accent); }
+  .choice b { font-weight: 600; color: var(--ink); }
+  .choice span { grid-column: 2; font-size: 13.5px; color: var(--muted); }
+  .go { display: block; width: 100%; text-align: center; text-decoration: none; background: var(--accent); color: #1a1408; border: 0; border-radius: 999px; padding: 14px; font: 600 16px/1 var(--font); cursor: pointer; }
+  .go:hover { filter: brightness(1.07); }
+  .go:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .go:disabled { opacity: .6; cursor: default; }
+  .link { color: var(--accent); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+  .msg { font-size: 14.5px; color: var(--muted); min-height: 1em; }
+  .msg.err { color: #f0a37a; }
+  ol { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 6px; }
+  ol b { color: var(--ink); }
+  .trust { font-size: 13px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 4px; }
+  .trust a { color: var(--dim); }
+  @media (prefers-reduced-motion: no-preference) { .panel:not([hidden]) { animation: rise .18s ease-out; } @keyframes rise { from { opacity: 0; transform: translateY(8px); } } }
+  `;
+
+  function h(tag, attrs, ...children) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (v === true) n.setAttribute(k, '');
+      else if (v !== false && v != null) n.setAttribute(k, v);
+    }
+    for (const c of children) if (c) n.append(c);
+    return n;
+  }
+
+  function build() {
+    const host = h('div', { 'data-vp-remote': '' });
+    const shadow = host.attachShadow({ mode: 'open' });
+    const dot = h('i', { class: 'dot' });
+    const openBtn = h('button', { class: 'btn-open', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'vpr-panel' }, dot, h('span', { text: 'Remote support' }));
+    const panel = h('div', { class: 'panel', id: 'vpr-panel', role: 'dialog', 'aria-labelledby': 'vpr-title', hidden: true });
+    shadow.append(h('style', { text: CSS }), openBtn, panel);
+    document.body.append(host);
+    return { host, dot, openBtn, panel };
+  }
+
+  function init() {
+    const ui = build();
+    let status = null;
+
+    function show(open) {
+      ui.panel.hidden = !open;
+      ui.openBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        const first = ui.panel.querySelector('input.code, .go, .x');
+        if (first) first.focus();
+      } else {
+        ui.openBtn.focus();
+      }
+    }
+
+    function header() {
+      const brand = h('div', { class: 'brand' });
+      if (status && status.brand.logoUrl && status.brand.logoUrl.startsWith('https://')) brand.append(h('img', { src: status.brand.logoUrl, alt: '' }));
+      brand.append(h('h2', { id: 'vpr-title', text: status ? status.brand.title : 'Remote support' }));
+      return [h('button', { class: 'x', type: 'button', 'aria-label': 'Close', text: '×', onclick: () => show(false) }), brand];
+    }
+
+    function trust() {
+      const t = h('div', { class: 'trust' });
+      if (status) t.append(h('span', { text: `${status.engineer.name} · ${status.engineer.phone}` }));
+      t.append(h('span', { text: 'We will never call you first asking for access. You click Accept before anyone can see your screen.' }));
+      t.append(h('span', { text: 'Your PC name is shared with your engineer for this session.' }));
+      const foot = h('span');
+      if (!status || status.poweredBy) foot.append(h('a', { href: 'https://vpnetworks.co.uk/', target: '_blank', rel: 'noopener', text: 'Powered by VP Remote · VantagePoint Networks' }), ' · ');
+      foot.append(h('a', { href: 'https://github.com/rustdesk/rustdesk', target: '_blank', rel: 'noopener', text: 'RustDesk source' }));
+      t.append(foot);
+      return t;
+    }
+
+    function render(...body) {
+      ui.panel.replaceChildren(...header(), ...body, trust());
+    }
+
+    const name = () => (status ? status.engineer.name : 'your engineer');
+    const phone = () => (status ? status.engineer.phone : '');
+
+    function renderUnsupported() {
+      render(h('p', { text: `Remote support works on Windows PCs for now. Please ring ${name()}${phone() ? ` on ${phone()}` : ''}.` }));
+    }
+
+    function renderForm(errorText) {
+      const kept = keep.get();
+      const input = h('input', { class: 'code', id: 'vpr-code', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '000 000', maxlength: '7', 'aria-describedby': 'vpr-msg' });
+      input.addEventListener('input', () => { input.value = formatCode(cleanCode(input.value)); });
+      const msg = h('p', { class: `msg${errorText ? ' err' : ''}`, id: 'vpr-msg', 'aria-live': 'polite', text: errorText || '' });
+      const radio = (value, title, desc, checked) => h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'mode', value, checked }), h('b', { text: title }), h('span', { text: desc }));
+      const choices = kept
+        ? h('p', { class: 'st', text: 'RustDesk is already kept on this PC, so there is nothing to download.' })
+        : h('fieldset', {}, h('legend', { text: 'How would you like it?' }),
+          radio('once', 'Use once', "Nothing stays on your PC. You'll download it again next time.", true),
+          radio('keep', 'Keep on this PC', 'Install once. Next time just type the code and open RustDesk.', false));
+      const go = h('button', { class: 'go', type: 'submit', text: 'Connect' });
+      const form = h('form', { novalidate: true }, h('label', { class: 'lbl', for: 'vpr-code', text: 'Session code' }), input);
+      form.style.display = 'grid';
+      form.style.gap = '14px';
+      form.append(choices, go, msg);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = cleanCode(input.value);
+        if (code.length !== 6) { msg.className = 'msg err'; msg.textContent = `Enter the 6 digits ${name()} gave you.`; input.focus(); return; }
+        const modeInput = form.querySelector('input[name="mode"]:checked');
+        go.disabled = true;
+        msg.className = 'msg';
+        msg.textContent = 'Checking…';
+        await submit(code, modeInput ? modeInput.value : 'keep', kept);
+      });
+      const hours = status && !status.open ? h('p', { class: 'st', text: 'Outside our usual hours, but if we gave you a code you can go ahead.' }) : null;
+      render(hours, h('p', { text: `${name()} gives you a 6-digit code on the phone. Enter it here to let ${name()} help you.` }), form);
+      input.focus();
+    }
+
+    async function submit(code, mode, keptToken) {
+      let res;
+      let body = {};
+      try {
+        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode, keepToken: keptToken || undefined }) });
+        body = await res.json().catch(() => ({}));
+      } catch {
+        return renderForm(`Can't reach remote support right now. Please ring ${name()}.`);
+      }
+      const out = outcome(res.status, body);
+      if (out.state === 'error') return renderForm(out.message);
+      if (out.state === 'open') return renderOpen(out.keepToken);
+      if (out.keepToken) keep.set(out.keepToken);
+      return renderDownload(out.download, Boolean(out.keepToken));
+    }
+
+    function startDownload(path) {
+      const a = h('a', { href: `${server}${path}` });
+      a.style.display = 'none';
+      ui.panel.append(a);
+      a.click();
+      a.remove();
+    }
+
+    function renderDownload(path, isKeep) {
+      startDownload(path);
+      const steps = h('ol', {},
+        h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), ').'),
+        h('li', { text: 'If Windows asks, click Run.' }),
+        isKeep ? h('li', { text: 'In RustDesk, click Install so it is there next time.' }) : null,
+        h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'));
+      render(
+        h('p', { text: 'Your download has started.' }), steps,
+        h('button', { class: 'link', type: 'button', text: "Download didn't start? Try again", onclick: () => startDownload(path) }),
+      );
+    }
+
+    function renderOpen(token) {
+      const open = h('a', { class: 'go', href: 'rustdesk://', text: 'Open RustDesk' });
+      render(
+        h('p', {}, 'Thanks. ', h('b', { text: name() }), ' can see you are asking for help.'),
+        open,
+        h('ol', {}, h('li', { text: 'Click Open RustDesk (or open it from your desktop).' }), h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.')),
+        h('button', { class: 'link', type: 'button', text: 'RustDesk not on this PC any more? Download it', onclick: () => renderDownload(`/api/remote/download/${token}`, true) }),
+      );
+    }
+
+    function renderStart() {
+      if (!isWindowsDesktop(navigator.userAgent)) return renderUnsupported();
+      return renderForm('');
+    }
+
+    ui.openBtn.addEventListener('click', () => {
+      const opening = ui.panel.hidden;
+      if (opening) renderStart();
+      show(opening);
+    });
+    ui.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
+
+    fetch(`${api}/status`).then((r) => r.json()).then((s) => {
+      status = s;
+      if (/^#[0-9a-f]{6}$/i.test(s.brand.accent)) ui.host.style.setProperty('--accent', s.brand.accent);
+      ui.dot.classList.toggle('open', Boolean(s.open));
+      ui.dot.title = s.open ? 'Open now' : 'Closed now';
+    }).catch(() => { ui.dot.title = 'Remote support is offline'; });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,51 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { cleanCode, formatCode, isWindowsDesktop, keepStore, outcome } = require('../public/box.js');
+
+test('cleanCode keeps up to 6 digits', () => {
+  assert.equal(cleanCode('482 913'), '482913');
+  assert.equal(cleanCode('48-29-13x9'), '482913');
+  assert.equal(cleanCode(''), '');
+});
+
+test('formatCode groups 3 + 3', () => {
+  assert.equal(formatCode('482913'), '482 913');
+  assert.equal(formatCode('48'), '48');
+});
+
+test('isWindowsDesktop: Windows PCs yes; Mac, phones, tablets no', () => {
+  assert.equal(isWindowsDesktop('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36'), true);
+  assert.equal(isWindowsDesktop('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 Safari/605.1.15'), false);
+  assert.equal(isWindowsDesktop('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Mobile/15E148'), false);
+  assert.equal(isWindowsDesktop('Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36'), false);
+  assert.equal(isWindowsDesktop('Mozilla/5.0 (Windows Phone 10.0; Android 6.0.1) Mobile'), false);
+});
+
+test('keepStore survives a storage that throws', () => {
+  const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
+  const store = keepStore(broken, 'k');
+  assert.equal(store.get(), null);
+  store.set('a'.repeat(64));
+  store.clear();
+});
+
+test('keepStore round trip and rejects junk', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  const store = keepStore(storage, 'k');
+  store.set('a'.repeat(64));
+  assert.equal(store.get(), 'a'.repeat(64));
+  mem.set('k', 'not-a-token');
+  assert.equal(store.get(), null);
+  store.clear();
+  assert.equal(mem.has('k'), false);
+});
+
+test('outcome maps API answers to box states', () => {
+  assert.deepEqual(outcome(200, { download: '/api/remote/download/x' }), { state: 'download', download: '/api/remote/download/x', keepToken: null });
+  assert.deepEqual(outcome(200, { download: '/d', keepToken: 'k' }), { state: 'download', download: '/d', keepToken: 'k' });
+  assert.deepEqual(outcome(200, { open: true, keepToken: 'k' }), { state: 'open', keepToken: 'k' });
+  assert.deepEqual(outcome(400, { error: 'Code not valid.' }), { state: 'error', message: 'Code not valid.' });
+  assert.deepEqual(outcome(500, {}), { state: 'error', message: 'Something went wrong. Please ring your engineer.' });
+});
