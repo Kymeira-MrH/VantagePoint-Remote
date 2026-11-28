@@ -47,6 +47,7 @@ export default {
       return new Response(`VP Remote is not set up yet: ${err.message}`, { status: 500 });
     }
     const { pathname } = new URL(request.url);
+    if (pathname === '/') return publicMod.homeRedirect(settings);
 
     if (pathname === '/remote/admin' || pathname.startsWith('/remote/admin/')) {
       const email = await signedInEngineer(request, settings);
