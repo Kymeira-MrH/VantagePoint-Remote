@@ -1,4 +1,4 @@
-# VP Remote — build plan
+# VP Remote — build plan (v1 below is SUPERSEDED by DESIGN.md v2: everything lives in the engineer's website; no engineer-PC server or installer)
 
 Self-hosted remote support for an engineer (us, Ashley at Boondock, any VP client).
 No subscriptions, no third-party sign-ups (only the engineer's own free Cloudflare account for their domain).

@@ -1,97 +1,59 @@
-# VP Remote — design (approved by owner 28 Nov 2026: "build away, we are on the same page")
+# VP Remote — design v2 (owner, 28 Nov 2026)
+
+> v1 put a server + installer on the engineer's PC. Owner: "wrong approach". The goal was always to make
+> the Boondock mockup's **Remote support** box real **on the engineer's own website**. v2 does that.
 
 ## Intent
-A free "call for help" remote support tool from VantagePoint Networks for independent IT engineers.
-Engineers sign up on vpnetworks.co.uk (and are asked to follow VP on LinkedIn), are approved by VP,
-and get an installer. Their clients get help by typing a 6-digit code on the engineer's own website.
-Why: marketing for VantagePoint (every engineer's client sees "VP Remote by VantagePoint Networks"),
-plus the owner's own need for remote support on vpnetworks.co.uk.
+Make the mockup real for Boondock's own website: a client visits the site, clicks Remote support, types the
+6-digit code Ashley gives them, and Ashley gets remote control. Nothing to install on Ashley's PC beyond the
+remote tool he uses (RustDesk); for the client, the official RustDesk program, kept only if they want.
+Later, the same thing is made repeatable for other engineers ("VP Remote by VantagePoint Networks").
 
-## Goals
-- Client: enter code on the engineer's site -> run the downloaded program -> Accept. ~30 s, no install.
-- Regular clients: optional "Keep VP Remote on this PC" (install once, desktop icon, no code/download after).
-- Engineer: one installer, no router changes, no subscriptions; New code -> see client -> Connect.
-- VP: approve sign-ups by hand, switch any engineer off, publish updates, block bad RustDesk versions.
+## Flows
+**Every session starts with a code.** The code is the client asking for help now.
 
-## Non-goals (v1)
-- Mac clients (planned later). Unattended access without the client present. Session recording.
-- Rebranding the RustDesk program itself (would break its Microsoft-trusted signature).
-- VP seeing engineers' client data (keeps VP out of GDPR for those clients).
+- **New client / new PC:** Remote support -> code -> choose **Use once** or **Keep on this PC** -> download the
+  official RustDesk -> open it -> Ashley's page shows "JOHN-PC asking for help" -> Ashley clicks Connect
+  (opens his RustDesk) -> client clicks **Accept**.
+- **Returning client who kept it (same browser):** Remote support -> code -> no download; **Open RustDesk**
+  button (`rustdesk://`, registered by the installed app) -> Ashley sees "JOHN-PC asking for help (code 482 913)"
+  -> Connect -> Accept.
+- **Returning client, other browser/PC:** after the code: "Already installed? **Open RustDesk**. Otherwise
+  **Download**." Either path links to Ashley's session.
+- **Use once:** download every time; nothing kept.
 
-## Anti-goals
-- Anything antivirus blocks on client PCs (why MeshCentral was rejected).
-- A tool that lets anyone reach a PC without the client clicking Accept (no password access, ever).
-- VP's name on an open tool for scammers: no use without a VP-approved licence.
+## Rules
+- A kept client appears on Ashley's page as **asking for help** only after entering a valid code in that
+  session. Installed RustDesk alone never makes them connectable from Ashley's page.
+- Client clicks Accept every connection (RustDesk, empty password -> Accept prompt; RESEARCH.md).
+- Codes: 6 digits, crypto-random, single use, 15 min. Wrong codes: 5 per IP per 15 min, then 15 min block.
+- Ashley's admin page is behind a login. Session log: who, which PC, start/end.
 
-## Constraints
-- Client program = official signed RustDesk release, unmodified, SHA-256 pinned (RESEARCH.md).
-- Engineer's VP Remote runs on their own always-on Windows PC behind their own Cloudflare Tunnel.
-- Remote session traffic over RustDesk public servers (own hbbs/hbbr = later upgrade).
-- No purchases.
+## Architecture (all part of the website, no engineer PC server)
+- **Website box** (the mockup panel) -> calls the site's own `/api/remote/*`.
+- **Back end = website functions + one small state store**, hosted with the site. Planned host: Cloudflare
+  (Workers/Pages Functions + one Durable Object for codes/sessions + R2 for the 26 MB RustDesk file) — free
+  tier, business use allowed. If Boondock's site lives elsewhere, the back end sits beside it on Cloudflare.
+- Kept-client recognition: on a Keep download the site stores the client's keep id in the browser
+  (localStorage + cookie). Next time the code links the session to that kept client; no download.
+- RustDesk link trick unchanged (RESEARCH.md): download named `rustdesk--<encoded {api}>.exe`, api =
+  `https://<site>/api/remote/c/<token>`; client reports ID/PC name there.
+- **Ashley's admin page** `/remote/admin`: login, New code, clients asking for help (PC, user, kept/once,
+  seen), Connect (`rustdesk://connection/new/<id>`), kept clients list, session log.
 
-## Approaches considered
-1. MeshCentral invite codes — perfect flow, but Defender quarantines its agent. Rejected.
-2. Quick Assist — free and trusted, but cannot be driven from a website. Rejected.
-3. Paid services (Zoho Assist, ScreenConnect) — work, but cost money and aren't VP's product. Rejected.
-4. **Chosen: official RustDesk + our pairing server**, exe-name config with a per-session api URL
-   (spike passed 28 Nov 2026).
+## Reused from v1 (built + tested on branch phase1-server-box)
+codes.js, rate-limit.js, rustdesk-name.js, sessions logic, public API behaviour and messages, tests.
+They move from node:http/fs into the website back end (store becomes the Durable Object's storage).
+Dropped: engineer-PC server, Cloudflare Tunnel, Windows service, engineer installer.
 
-## Parts
-### A. Engineer server ("VP Remote", Node 24, runs as a Windows service)
-- **Public port** (published by Cloudflare Tunnel, e.g. remote.<engineer-domain>):
-  - `POST /api/code` {code} -> valid? returns a one-time download URL. Rate-limited per IP; wrong
-    codes count; 5 failures in 15 min = 15 min block.
-  - `GET /download/<token>[?keep=1]` -> streams the pinned RustDesk exe named
-    `rustdesk--<reverse(urlsafe-b64(json))>.exe`, json = {host:"", key:"", relay:"",
-    api:"https://<public host>/c/<token>"}. Keep mode uses a per-client permanent token.
-  - `POST /c/<token>/api/sysinfo|heartbeat` -> attach RustDesk ID/PC name to that session; `{}` reply.
-    Unknown/expired tokens ignored.
-  - `GET /api/status` -> {online, hours} for the website box (offline/outside-hours message).
-  - CORS: only the engineer's configured website origin(s).
-- **Engineer port** (127.0.0.1 only, never published): engineer page — New code (6 digits,
-  crypto-random, single use, 15 min), live sessions (PC name, user, ID, last seen), Connect button
-  (`rustdesk://connection/new/<id>`), kept clients list (forget/remove), session log (JSONL).
-- **Licence check**: on start, daily, and before every New code -> vpnetworks.co.uk licence API.
-  Disabled -> no new codes, status offline. API unreachable -> 7-day grace.
+## Branding
+The box and admin page are Boondock's (logo, colours, name, phone). Later, for other engineers:
+small "Powered by VP Remote · VantagePoint Networks".
 
-### B. Website box (from the Boondock mockup panel)
-Drop-in HTML/JS snippet: code entry, then the client's choice with one line of explanation each:
-**Use once** (nothing kept; fresh download each visit) or **Keep on this PC** (install once, desktop
-icon "RustDesk", next time just open it — no code, no download; still Accept every connection).
-Also: status line, trust text (engineer name + number, "we never call
-you first asking for access"), privacy line, small "Powered by VP Remote · VantagePoint Networks",
-RustDesk AGPL source link. Calls the engineer's public port.
+## Non-goals (now)
+Mac clients; multi-engineer product sign-up/licensing (later, VantagePoint side); session recording.
 
-### C. VP licensing + admin (vpnetworks.co.uk, Vercel + Supabase)
-- Sign-up page: name, email, company, website, LinkedIn URL, GDPR consent, LinkedIn follow button.
-- Status: waiting -> approved (owner clicks Approve; email with download + licence key) -> off.
-- Licence API: key + install id -> {active, latestVersion, blockedRustdeskVersions}. Stores last seen,
-  version, session count only.
-- Admin page (owner login): list, approve/reject, switch on/off, publish update, block version.
-
-### D. Installer (Windows)
-Installs VP Remote service + bundled Node runtime, cloudflared (engineer signs in to Cloudflare
-once), RustDesk for the engineer, power settings (no sleep), Start-menu "VP Remote" (engineer page).
-Asks for licence key and website origin. Tested from clean in Windows Sandbox.
-
-## Branding (owner, 28 Nov 2026: engineers want to promote themselves)
-- Engineer brand leads: logo, accent colour, title (e.g. "Boondock Remote Support"), name, phone — on the
-  website box, the download-started message and the engineer page. Set in the installer, editable later.
-- VantagePoint is always present but secondary: "Powered by VP Remote · VantagePoint Networks" (small,
-  linked to the VP sign-up page) on the box and engineer page.
-- Cannot brand: the RustDesk program, its window and its desktop shortcut (name "RustDesk") — changing
-  them breaks the signature. Correction: kept clients' desktop icon says RustDesk, not VP Remote.
-- To verify: the client's Accept window shows the engineer's RustDesk display name; set it to
-  "<name> – <business>" on the engineer's RustDesk.
-
-## Calls I made (owner can correct)
-- Manual approval of sign-ups (owner didn't pick; recommended to start).
-- Engineer page local-only (no login needed, nothing exposed); remote engineer access is a later add.
-- Session data in memory + JSONL log file; no database on the engineer PC.
-- Codes 15 min, single use; Keep-mode tokens until the engineer removes the client.
-
-## Left to the builder
-Exact UI styling (follow VP site style), file layout, test tooling, installer technology.
-
-## Open risks (gate go-live) — see PLAN.md "Gaps": ESET/other AV, office firewalls, keep-mode config
-persistence, approve-mode click-only on installed clients, CVE fix in pinned version.
+## Open risks (unchanged, see PLAN.md gaps)
+ESET/other AV on RustDesk; office firewalls blocking RustDesk ports; installed-client "Accept only"
+setting; RustDesk version pinning/CVE; browser keeping the long file name; `rustdesk://` opening the
+installed app from the browser.
