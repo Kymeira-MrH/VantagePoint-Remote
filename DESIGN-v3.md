@@ -31,9 +31,15 @@ became a one-off doorway to plain RustDesk. Owner: it must be **a VantagePoint p
   session), so the code-entry visit is linked to the PC's ID; the typed-ID safety net stays.
 - Repeat visit: code on the website -> known client marked asking -> Connect -> Accept. No download.
 
-## Status
-- [x] Fork created; Windows-only build switch; first stock build started (run 46162749551).
-- [ ] Prove stock build -> add VP patch -> build VP Remote.exe.
-- [ ] Worker: root-level `/api/heartbeat` + `/api/sysinfo` by RustDesk ID; website serves VP Remote.exe.
-- [ ] End-to-end on laptop: first visit, repeat visit (no download), Done, temporary sessions.
-- [ ] Branding (icon), own server, signing — later.
+## Status (28 Nov 2026, evening)
+- [x] Fork + Windows-only build; stock build passed (run 46162749551).
+- [x] VP patch built (run 46168312427, commit 25114f4): release asset `rustdesk-1.5.3-x86_64.exe`,
+      SHA-256 3d645ae718459bd424ebcb94fb5574a4a878f97a91e1e361f90dd166272da315, unsigned, Defender: no threats.
+- [x] App name "VP Remote" (own settings folder); reports to remote.vpnetworks.co.uk/api/heartbeat by itself.
+- [x] Worker: root `/api/heartbeat|sysinfo` by RustDesk ID (known clients only); CLIENT_URL, APP_FILE_PREFIX,
+      APP_NAME settings; live site serves `VP-Remote--….exe`.
+- [x] Live end-to-end on ByteMe with the real app: first visit, installed-style reporting, Done, returning
+      client (no download, asking with ID). 7/7.
+- [ ] Owner laptop test: install VP Remote, Connect/Accept, Done, repeat visit.
+- [ ] Next: VP icon/logo in the app; Windows SmartScreen shows "unknown publisher" until signed;
+      own rendezvous server; signing decision.
