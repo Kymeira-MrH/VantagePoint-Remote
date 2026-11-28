@@ -57,3 +57,11 @@ test('a failed download returns null', async () => {
 test('only GitHub release URL for 1.5.3 is used', () => {
   assert.equal(RUSTDESK_URL, 'https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.exe');
 });
+
+test('the app download address can be configured (e.g. the VP Remote build)', async () => {
+  const bucket = fakeBucket();
+  let fetched = null;
+  const store = createRustdeskStore({ bucket, sha256: SHA, url: 'https://github.com/Kymeira-MrH/vp-remote-app/releases/download/x/vp.exe', fetchFn: async (u) => { fetched = u; return new Response(BYTES); } });
+  await store.getExe();
+  assert.equal(fetched, 'https://github.com/Kymeira-MrH/vp-remote-app/releases/download/x/vp.exe');
+});

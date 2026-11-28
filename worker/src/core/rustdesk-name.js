@@ -19,9 +19,10 @@ function reverse(s) {
  * @returns {string}
  * @throws when the name would exceed MAX_NAME_LENGTH
  */
-function encodeRustdeskName(api) {
+function encodeRustdeskName(api, prefix = 'rustdesk') {
   if (typeof api !== 'string' || !/^https?:\/\/[^\s]+$/.test(api)) throw new Error('api must be an http(s) URL');
-  const name = `${PREFIX}${reverse(Buffer.from(JSON.stringify({ api })).toString('base64url'))}.exe`;
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/.test(prefix) || prefix.includes('--')) throw new Error('prefix must be letters, digits, - or _');
+  const name = `${prefix}--${reverse(Buffer.from(JSON.stringify({ api })).toString('base64url'))}.exe`;
   if (name.length > MAX_NAME_LENGTH) throw new Error(`RustDesk file name too long (${name.length} > ${MAX_NAME_LENGTH})`);
   return name;
 }

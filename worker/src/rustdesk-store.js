@@ -9,13 +9,13 @@ function toHex(buf) {
 }
 
 /**
- * @param {{bucket: {get: Function, put: Function}, sha256: string, fetchFn?: typeof fetch}} opts
+ * @param {{bucket: {get: Function, put: Function}, sha256: string, url?: string, fetchFn?: typeof fetch}} opts
  */
-function createRustdeskStore({ bucket, sha256, fetchFn = fetch }) {
+function createRustdeskStore({ bucket, sha256, url = RUSTDESK_URL, fetchFn = fetch }) {
   const key = `rustdesk-${sha256}.exe`;
 
   async function fetchAndStore() {
-    const res = await fetchFn(RUSTDESK_URL);
+    const res = await fetchFn(url);
     if (!res.ok) {
       console.error(`RustDesk download failed: ${res.status}`);
       return false;

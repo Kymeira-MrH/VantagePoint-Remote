@@ -126,6 +126,7 @@ export class RemoteHub extends DurableObject {
     this.rustdesk ||= storeMod.createRustdeskStore({
       bucket: chunkMod.createChunkStore(this.ctx.storage),
       sha256: this.settings.rustdeskSha256,
+      url: this.settings.clientUrl,
     });
     return this.rustdesk.getExe();
   }

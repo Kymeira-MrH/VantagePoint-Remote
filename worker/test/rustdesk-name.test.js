@@ -48,3 +48,13 @@ test('matches the spike file name that RustDesk 1.5.3 accepted', () => {
 test('rejects an api that is not http(s)', () => {
   assert.throws(() => encodeRustdeskName('ftp://x/c/1'), /api must be an http\(s\) URL/);
 });
+
+test('file name can carry the brand: VP-Remote--<config>.exe decodes the same', () => {
+  const name = encodeRustdeskName(API, 'VP-Remote');
+  assert.match(name, /^VP-Remote--[A-Za-z0-9_-]+\.exe$/);
+  assert.equal(decodeRustdeskName(['C:', 'Users', 'jane', 'Downloads', name].join('\\')).api, API);
+});
+
+test('a bad prefix is refused', () => {
+  assert.throws(() => encodeRustdeskName(API, 'bad name/../x'), /prefix/);
+});

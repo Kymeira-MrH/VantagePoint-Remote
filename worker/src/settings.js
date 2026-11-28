@@ -70,6 +70,22 @@ function parseBrand(env) {
   return Object.freeze({ title: required(env, 'BRAND_TITLE'), logoUrl, accent: accent.toLowerCase(), theme });
 }
 
+const DEFAULT_CLIENT_URL = 'https://github.com/rustdesk/rustdesk/releases/download/1.5.3/rustdesk-1.5.3-x86_64.exe';
+
+function parseClientUrl(env) {
+  const url = str(env, 'CLIENT_URL') || DEFAULT_CLIENT_URL;
+  if (!/^https:\/\/[^\s]+\.exe$/.test(url)) throw new Error('Setting CLIENT_URL must be an https:// link to an .exe');
+  return url;
+}
+
+function parsePrefix(env) {
+  const prefix = str(env, 'APP_FILE_PREFIX') || 'rustdesk';
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/.test(prefix) || prefix.includes('--')) {
+    throw new Error('Setting APP_FILE_PREFIX must be letters, digits, - or _ (e.g. VP-Remote)');
+  }
+  return prefix;
+}
+
 /**
  * Engineer settings from Worker vars.
  * @param {Record<string, string>} env
@@ -93,6 +109,9 @@ function readSettings(env) {
     adminUser: (str(env, 'ADMIN_USER') || 'admin').toLowerCase(),
     adminPassword,
     rustdeskSha256: required(env, 'RUSTDESK_SHA256').toLowerCase(),
+    // The client app handed out: official RustDesk by default, or a branded build (e.g. VP Remote).
+    clientUrl: parseClientUrl(env),
+    appFilePrefix: parsePrefix(env),
     poweredBy: str(env, 'POWERED_BY') !== '0',
     devNoAuth,
     // Optional so the website box works before the admin login is set up; admin stays locked until both are set.

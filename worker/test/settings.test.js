@@ -95,3 +95,13 @@ test('password sign-in: ADMIN_PASSWORD makes ADMIN_EMAILS optional; ADMIN_USER d
 test('a short admin password is refused', () => {
   assert.throws(() => readSettings({ ...ENV, ADMIN_PASSWORD: 'short' }), /ADMIN_PASSWORD must be at least 10/);
 });
+
+test('CLIENT_URL and APP_FILE_PREFIX: defaults are official RustDesk; https only; safe prefix', () => {
+  const d = readSettings(ENV);
+  assert.match(d.clientUrl, /^https:\/\/github\.com\/rustdesk\/rustdesk\/releases\/download\//);
+  assert.equal(d.appFilePrefix, 'rustdesk');
+  const v = readSettings({ ...ENV, CLIENT_URL: 'https://github.com/Kymeira-MrH/vp-remote-app/releases/download/x/vp.exe', APP_FILE_PREFIX: 'VP-Remote' });
+  assert.equal(v.appFilePrefix, 'VP-Remote');
+  assert.throws(() => readSettings({ ...ENV, CLIENT_URL: 'http://x/y.exe' }), /CLIENT_URL/);
+  assert.throws(() => readSettings({ ...ENV, APP_FILE_PREFIX: 'a b' }), /APP_FILE_PREFIX/);
+});

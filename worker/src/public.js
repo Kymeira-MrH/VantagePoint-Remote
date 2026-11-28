@@ -121,7 +121,7 @@ async function download(token, { settings, hub, getExe }) {
   }
   const exe = await getExe();
   if (!exe) return downloadErrorPage(503, 'The download is not available right now. Please ring your engineer.');
-  const name = encodeRustdeskName(`${settings.publicBaseUrl}${REPORT_PREFIX}/${token}`);
+  const name = encodeRustdeskName(`${settings.publicBaseUrl}${REPORT_PREFIX}/${token}`, settings.appFilePrefix);
   return new Response(exe.body, {
     status: 200,
     headers: {
