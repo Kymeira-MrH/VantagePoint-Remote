@@ -34,9 +34,29 @@ function json(status, obj, headers = {}) {
   });
 }
 
+/** Reads at most BODY_LIMIT bytes; refuses larger bodies without buffering them. */
+async function readCapped(request) {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > BODY_LIMIT) throw new HttpError(413, 'Request too large');
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > BODY_LIMIT) {
+      await reader.cancel().catch(() => {});
+      throw new HttpError(413, 'Request too large');
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks.map((c) => Buffer.from(c))));
+}
+
 async function readJson(request) {
-  const text = await request.text();
-  if (text.length > BODY_LIMIT) throw new HttpError(413, 'Request too large');
+  const text = await readCapped(request);
   if (text.trim() === '') return {};
   try {
     return JSON.parse(text);
@@ -90,6 +110,7 @@ async function download(token, { settings, hub, getExe }) {
 
 async function report(request, hub, token, kind) {
   if (kind === 'sysinfo_ver') return new Response(getSysinfoVer(), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (!hub.sessions.get(token)) return json(200, {}); // unknown/expired: answer without reading anything
   const body = await readJson(request).catch(() => ({}));
   hub.sessions.report(token, kind, body);
   return json(200, {});

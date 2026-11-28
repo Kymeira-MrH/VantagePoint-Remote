@@ -157,3 +157,30 @@ test('anything else is 404', async () => {
   assert.equal((await call('/api/remote/new-code', { method: 'POST' })).status, 404);
   assert.equal((await call('/api/remote/sessions')).status, 404);
 });
+
+test('a body declared over 16 KB is refused before reading', async () => {
+  const { call } = setup();
+  let read = false;
+  const body = new ReadableStream({ pull(c) { read = true; c.enqueue(new Uint8Array(1024)); c.close(); } }, { highWaterMark: 0 });
+  const res = await call('/api/remote/code', { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': '200000000' }, body, duplex: 'half' });
+  assert.equal(res.status, 413);
+  assert.equal(read, false);
+});
+
+test('an undeclared oversize body is cut off at the limit', async () => {
+  const { call } = setup();
+  let sent = 0;
+  const body = new ReadableStream({ pull(c) { sent += 65536; if (sent > 10_000_000) { c.close(); return; } c.enqueue(new Uint8Array(65536)); } });
+  const res = await call('/api/remote/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body, duplex: 'half' });
+  assert.equal(res.status, 413);
+  assert.ok(sent < 1_000_000, `read ${sent} bytes`);
+});
+
+test('reports for unknown tokens are answered without reading the body', async () => {
+  const { call } = setup();
+  let read = false;
+  const body = new ReadableStream({ pull(c) { read = true; c.enqueue(new TextEncoder().encode('{}')); c.close(); } }, { highWaterMark: 0 });
+  const res = await call('/r/Qbc_-0123456789xyzABCD/api/heartbeat', { method: 'POST', body, duplex: 'half' });
+  assert.equal(res.status, 200);
+  assert.equal(read, false);
+});

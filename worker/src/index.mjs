@@ -18,6 +18,7 @@ const { handleAdmin } = adminMod;
 const { verifyAccessJwt, createKeyFetcher } = accessMod;
 
 const LOG_LIMIT = 500;
+const BODY_LIMIT = 16384;
 const ADMIN_EMAIL_HEADER = 'x-vpr-admin-email';
 
 let keyFetcher = null;
@@ -58,6 +59,7 @@ export default {
     }
 
     if (pathname.startsWith('/api/remote/') || pathname.startsWith('/r/')) {
+      if (Number(request.headers.get('content-length')) > BODY_LIMIT) return new Response('Request too large', { status: 413 });
       const forwarded = new Request(request);
       forwarded.headers.delete(ADMIN_EMAIL_HEADER);
       return hubStub(env).fetch(forwarded);
