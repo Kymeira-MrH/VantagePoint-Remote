@@ -173,4 +173,9 @@ async function handlePublic(request, deps) {
   }
 }
 
-module.exports = { handlePublic, PREFIX, REPORT_PREFIX };
+/** The bare remote address has no page of its own: send visitors to the engineer's website. */
+function homeRedirect(settings) {
+  return new Response(null, { status: 302, headers: { Location: settings.allowedOrigins[0], 'Cache-Control': 'no-store' } });
+}
+
+module.exports = { handlePublic, homeRedirect, PREFIX, REPORT_PREFIX };

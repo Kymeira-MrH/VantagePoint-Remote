@@ -199,3 +199,10 @@ test('a failed download shows a readable page, not raw JSON', async () => {
   assert.equal(res2.status, 503);
   assert.match(res2.headers.get('content-type'), /text\/html/);
 });
+
+test('the bare address forwards visitors to the engineer website', () => {
+  const { homeRedirect } = require('../src/public');
+  const res = homeRedirect(SETTINGS);
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), 'https://www.example.com');
+});
