@@ -26,6 +26,7 @@ let keyFetcher = null;
 
 async function signedInEngineer(request, settings) {
   if (settings.devNoAuth) return 'dev@localhost';
+  if (!settings.accessTeamDomain || !settings.accessAud) return null; // login not set up yet: locked
   keyFetcher ||= createKeyFetcher(settings.accessTeamDomain);
   const email = await verifyAccessJwt(request.headers.get('cf-access-jwt-assertion'), {
     teamDomain: settings.accessTeamDomain, aud: settings.accessAud, getKeys: keyFetcher,

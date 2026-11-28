@@ -52,9 +52,12 @@ test('DEV_NO_AUTH=1 allows local use without Access', async () => {
   assert.equal((await call('/remote/admin/api/sessions', {}, null)).status, 200);
 });
 
-test('ACCESS settings are required unless DEV_NO_AUTH=1', () => {
-  assert.throws(() => readSettings({ ...ENV, ACCESS_AUD: '' }), /ACCESS_AUD required/);
-  assert.throws(() => readSettings({ ...ENV, ACCESS_TEAM_DOMAIN: '' }), /ACCESS_TEAM_DOMAIN required/);
+test('missing Access settings: the site still starts, and the admin page stays locked', async () => {
+  const env = { ...ENV, ACCESS_AUD: '', ACCESS_TEAM_DOMAIN: '' };
+  const s = readSettings(env);
+  assert.equal(s.accessAud, '');
+  const { call } = setup({ env });
+  assert.equal((await call('/remote/admin/api/sessions')).status, 403);
 });
 
 test('page is served to the engineer', async () => {

@@ -86,8 +86,9 @@ function readSettings(env) {
     rustdeskSha256: required(env, 'RUSTDESK_SHA256').toLowerCase(),
     poweredBy: str(env, 'POWERED_BY') !== '0',
     devNoAuth,
-    accessTeamDomain: devNoAuth ? str(env, 'ACCESS_TEAM_DOMAIN') : required(env, 'ACCESS_TEAM_DOMAIN').replace(/^https:\/\//, '').replace(/\/+$/, ''),
-    accessAud: devNoAuth ? str(env, 'ACCESS_AUD') : required(env, 'ACCESS_AUD'),
+    // Optional so the website box works before the admin login is set up; admin stays locked until both are set.
+    accessTeamDomain: str(env, 'ACCESS_TEAM_DOMAIN').replace(/^https:\/\//, '').replace(/\/+$/, ''),
+    accessAud: str(env, 'ACCESS_AUD'),
   });
 }
 
