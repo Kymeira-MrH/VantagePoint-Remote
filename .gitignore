@@ -6,3 +6,5 @@ spike/mock-api.log
 server/data/
 server/vendor/*.exe
 node_modules/
+
+.superpowers/
