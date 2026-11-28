@@ -112,6 +112,7 @@ function readSettings(env) {
     // The client app handed out: official RustDesk by default, or a branded build (e.g. VP Remote).
     clientUrl: parseClientUrl(env),
     appFilePrefix: parsePrefix(env),
+    appName: (str(env, 'APP_NAME') || 'RustDesk').slice(0, 40),
     poweredBy: str(env, 'POWERED_BY') !== '0',
     devNoAuth,
     // Optional so the website box works before the admin login is set up; admin stays locked until both are set.

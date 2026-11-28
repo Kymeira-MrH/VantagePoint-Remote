@@ -195,6 +195,8 @@
     }
 
     const name = () => (status ? status.engineer.name : 'your engineer');
+    const app = () => (status && status.appName ? status.appName : 'RustDesk');
+    const fileName = () => app().replace(/[^A-Za-z0-9]+/g, '-');
     const phone = () => (status ? status.engineer.phone : '');
 
     function renderUnsupported() {
@@ -254,7 +256,7 @@
       const input = h('input', { class: 'code', inputmode: 'numeric', placeholder: '123 456 789', maxlength: '13', 'aria-label': 'Your RustDesk ID' });
       const msg = h('p', { class: 'msg', 'aria-live': 'polite' });
       const send = h('button', { class: 'link', type: 'submit', text: 'Send my ID' });
-      const form = h('form', { novalidate: true }, h('p', { class: 'st', text: `${name()} can't see you? Type the ID shown under "ID" in your RustDesk window:` }), input, send, msg);
+      const form = h('form', { novalidate: true }, h('p', { class: 'st', text: `${name()} can't see you? Type the ID shown under "ID" in your ${app()} window:` }), input, send, msg);
       form.style.display = 'grid';
       form.style.gap = '8px';
       form.addEventListener('submit', async (e) => {
@@ -274,9 +276,9 @@
     function renderDownload(path, token) {
       startDownload(path);
       const steps = h('ol', {},
-        h('li', {}, 'Open the file that just downloaded (', h('b', { text: 'rustdesk--….exe' }), '). If Windows asks, click Run.'),
-        h('li', {}, 'In RustDesk, click ', h('b', { text: 'Install' }), '. You only do this once: next time you just type the code.'),
-        h('li', {}, 'If RustDesk says the service is not running, click it to ', h('b', { text: 'start' }), ' it.'),
+        h('li', {}, 'Open the file that just downloaded (', h('b', { text: `${fileName()}--….exe` }), '). If Windows asks, click Run.'),
+        h('li', {}, `In ${app()}, click `, h('b', { text: 'Install' }), '. You only do this once: next time you just type the code.'),
+        h('li', {}, `If ${app()} says the service is not running, click it to `, h('b', { text: 'start' }), ' it.'),
         h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'));
       render(
         h('p', { text: 'Your download has started.' }), steps,
@@ -289,9 +291,9 @@
     function renderReady(token) {
       render(
         h('p', {}, h('b', { text: 'Thanks. That is all you need to do.' })),
-        h('p', {}, h('b', { text: name() }), ' can see you are asking for help and will connect in a moment. When RustDesk asks, click ', h('b', { text: 'Accept' }), '.'),
+        h('p', {}, h('b', { text: name() }), ` can see you are asking for help and will connect in a moment. When ${app()} asks, click `, h('b', { text: 'Accept' }), '.'),
         idForm(token),
-        h('button', { class: 'link', type: 'button', text: 'RustDesk not on this PC any more? Download it again', onclick: () => renderDownload(`/api/remote/download/${token}`, token) }),
+        h('button', { class: 'link', type: 'button', text: `${app()} not on this PC any more? Download it again`, onclick: () => renderDownload(`/api/remote/download/${token}`, token) }),
       );
     }
 

@@ -169,6 +169,7 @@ function status(settings, cors) {
     brand: { ...settings.brand },
     poweredBy: settings.poweredBy,
     website: settings.allowedOrigins[0],
+    appName: settings.appName,
   }, cors);
 }
 

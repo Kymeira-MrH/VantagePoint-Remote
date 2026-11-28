@@ -105,3 +105,8 @@ test('CLIENT_URL and APP_FILE_PREFIX: defaults are official RustDesk; https only
   assert.throws(() => readSettings({ ...ENV, CLIENT_URL: 'http://x/y.exe' }), /CLIENT_URL/);
   assert.throws(() => readSettings({ ...ENV, APP_FILE_PREFIX: 'a b' }), /APP_FILE_PREFIX/);
 });
+
+test('APP_NAME defaults to RustDesk and can be VP Remote', () => {
+  assert.equal(readSettings(ENV).appName, 'RustDesk');
+  assert.equal(readSettings({ ...ENV, APP_NAME: 'VP Remote' }).appName, 'VP Remote');
+});

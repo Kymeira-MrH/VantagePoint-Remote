@@ -37,6 +37,7 @@ test('status shape', async () => {
     brand: { title: 'Boondock Remote Support', logoUrl: '', accent: '#f5b335', theme: 'amber' },
     poweredBy: true,
     website: 'https://www.example.com',
+    appName: 'RustDesk',
   });
 });
 
