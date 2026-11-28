@@ -56,3 +56,30 @@ test('redeem rejects junk input', () => {
     assert.deepEqual(store.redeem(junk), { ok: false });
   }
 });
+
+test('live codes survive a restart via initial/onChange', () => {
+  let saved = [];
+  const a = createCodeStore({ onChange: (entries) => { saved = entries; } });
+  const { code } = a.issue();
+  const b = createCodeStore({ initial: saved });
+  assert.deepEqual(b.redeem(code), { ok: true });
+});
+
+test('redeemed and expired codes are dropped from what is saved', () => {
+  let t = 1_000_000;
+  let saved = [];
+  const a = createCodeStore({ now: () => t, onChange: (entries) => { saved = entries; } });
+  const first = a.issue().code;
+  a.issue();
+  a.redeem(first);
+  assert.equal(saved.length, 1);
+  t += 16 * 60 * 1000;
+  a.issue();
+  assert.equal(saved.length, 1);
+});
+
+test('restored codes ignore junk and expired entries', () => {
+  const b = createCodeStore({ initial: [['abc', Date.now() + 60000], ['123456', 0], null, ['654321', Date.now() + 60000]] });
+  assert.deepEqual(b.redeem('123456'), { ok: false });
+  assert.deepEqual(b.redeem('654321'), { ok: true });
+});

@@ -6,14 +6,14 @@ const { createSessionCore } = require('../src/core/sessions');
 const MIN = 60 * 1000;
 const SYSINFO = { hostname: 'TEST-PC', id: '123456789', os: 'windows / Windows 11 Pro', username: 'jane', cpu: 'x' };
 
-function setup(kept = []) {
+function setup(restore = []) {
   let t = 10_000_000;
   const saved = [];
   const logs = [];
   const core = createSessionCore({
     now: () => t,
-    kept,
-    onKeptChange: (list) => saved.push(list),
+    saved: restore,
+    onSave: (list) => saved.push(list),
     onLog: (line) => logs.push(line),
   });
   return { core, saved, logs, advance: (ms) => { t += ms; }, now: () => t };
@@ -73,7 +73,7 @@ test('a new once session is asking for help until it expires', () => {
   assert.deepEqual(core.list({ askingOnly: true }).map((x) => x.token), [s.token]);
 });
 
-test('keep session is handed to onKeptChange and restored from kept', () => {
+test('keep session is handed to onSave and restored', () => {
   const first = setup();
   const s = first.core.create('keep');
   first.core.report(s.token, 'sysinfo', SYSINFO);
@@ -157,4 +157,22 @@ test('long and non-string fields are capped or ignored', () => {
 test('ignores malformed kept entries', () => {
   const { core } = setup([null, { token: 5 }, { token: 'Abc_-0123456789xyzABCD', mode: 'once' }]);
   assert.equal(core.list().length, 0);
+});
+
+test('once sessions are saved too and restored after a restart while still valid', () => {
+  const first = setup();
+  const s = first.core.create('once');
+  first.core.report(s.token, 'sysinfo', SYSINFO);
+  const latest = first.saved.at(-1);
+  assert.deepEqual(latest.map((x) => x.token), [s.token]);
+  const second = setup(latest);
+  assert.equal(second.core.get(s.token).hostname, 'TEST-PC');
+  assert.equal(second.core.list({ askingOnly: true }).length, 1);
+});
+
+test('expired once sessions are not restored', () => {
+  const first = setup();
+  const s = first.core.create('once');
+  const restored = setup(first.saved.at(-1).map((x) => ({ ...x, expiresAt: 1 })));
+  assert.equal(restored.core.get(s.token), undefined);
 });

@@ -76,14 +76,17 @@ export class RemoteHub extends DurableObject {
     this.hub = null;
     this.log = [];
     ctx.blockConcurrencyWhile(async () => {
-      const kept = (await ctx.storage.get('kept')) || [];
+      // Everything a client or engineer is waiting on is stored, so eviction or a deploy loses nothing.
+      const saved = (await ctx.storage.get('sessions')) || (await ctx.storage.get('kept')) || [];
+      const codes = (await ctx.storage.get('codes')) || [];
       this.log = (await ctx.storage.get('log')) || [];
       this.hub = {
-        codes: codesMod.createCodeStore(),
+        codes: codesMod.createCodeStore({ initial: codes, onChange: (entries) => { ctx.storage.put('codes', entries); } }),
         limiter: limitMod.createLimiter(),
+        log: () => this.log,
         sessions: sessionsMod.createSessionCore({
-          kept,
-          onKeptChange: (list) => { ctx.storage.put('kept', list); },
+          saved,
+          onSave: (list) => { ctx.storage.put('sessions', list); },
           onLog: (line) => {
             this.log = [...this.log, line].slice(-LOG_LIMIT);
             ctx.storage.put('log', this.log);

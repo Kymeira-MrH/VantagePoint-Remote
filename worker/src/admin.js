@@ -1,7 +1,8 @@
 'use strict';
 
 const PREFIX = '/remote/admin';
-const SESSION_RE = /^\/api\/sessions\/([A-Za-z0-9_-]{22})$/;
+const LOG_SHOWN = 100;
+const SESSION_RE =/^\/api\/sessions\/([A-Za-z0-9_-]{22})$/;
 
 function json(status, obj) {
   return new Response(JSON.stringify(obj), {
@@ -43,6 +44,10 @@ async function route(request, deps) {
       asking: hub.sessions.list({ askingOnly: true }).map(publicView),
       kept: hub.sessions.list().filter((s) => s.mode === 'keep').map(publicView),
     });
+  }
+  if (method === 'GET' && path === '/api/log') {
+    const lines = typeof hub.log === 'function' ? hub.log() : [];
+    return json(200, [...lines].reverse().slice(0, LOG_SHOWN));
   }
   const del = SESSION_RE.exec(path);
   if (method === 'DELETE' && del) {

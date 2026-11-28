@@ -21,31 +21,37 @@ function pickReported(body) {
   return out;
 }
 
-function restoreKept(list) {
+function restoreSaved(list, t) {
   if (!Array.isArray(list)) return [];
   return list
-    .filter((s) => s && typeof s.token === 'string' && TOKEN_RE.test(s.token) && s.mode === 'keep')
-    .map((s) => Object.freeze({ ...s, expiresAt: null, askingUntil: Number(s.askingUntil) || 0 }));
+    .filter((s) => s && typeof s.token === 'string' && TOKEN_RE.test(s.token))
+    .filter((s) => s.mode === 'keep' || (s.mode === 'once' && typeof s.expiresAt === 'number' && s.expiresAt > t))
+    .map((s) => Object.freeze({
+      ...s,
+      expiresAt: s.mode === 'keep' ? null : s.expiresAt,
+      askingUntil: Number(s.askingUntil) || 0,
+    }));
 }
 
 /**
- * Remote support sessions, storage-agnostic. Kept clients are handed to onKeptChange for the
- * caller to persist; events go to onLog. A session is "asking for help" while askingUntil > now.
- * @param {{now?: () => number, onceTtlMs?: number, askTtlMs?: number, kept?: object[],
- *   onKeptChange?: (list: object[]) => void, onLog?: (line: object) => void}} opts
+ * Remote support sessions, storage-agnostic. All live sessions (kept and use-once) are handed to
+ * onSave for the caller to persist, so a restart loses nothing; events go to onLog.
+ * A session is "asking for help" while askingUntil > now.
+ * @param {{now?: () => number, onceTtlMs?: number, askTtlMs?: number, saved?: object[],
+ *   onSave?: (list: object[]) => void, onLog?: (line: object) => void}} opts
  */
 function createSessionCore({
-  now = Date.now, onceTtlMs = TWO_HOURS, askTtlMs = TWO_HOURS, kept = [],
-  onKeptChange = () => {}, onLog = () => {},
+  now = Date.now, onceTtlMs = TWO_HOURS, askTtlMs = TWO_HOURS, saved = [],
+  onSave = () => {}, onLog = () => {},
 } = {}) {
-  let sessions = new Map(restoreKept(kept).map((s) => [s.token, s]));
+  let sessions = new Map(restoreSaved(saved, now()).map((s) => [s.token, s]));
 
   function log(event, s, extra = {}) {
     onLog({ t: new Date(now()).toISOString(), event, token8: s.token.slice(0, 8), mode: s.mode, ...extra });
   }
 
-  function keptChanged() {
-    onKeptChange([...sessions.values()].filter((s) => s.mode === 'keep').map((s) => ({ ...s })));
+  function saveAll() {
+    onSave([...sessions.values()].map((s) => ({ ...s })));
   }
 
   function put(s) {
@@ -59,7 +65,9 @@ function createSessionCore({
       if (s.expiresAt !== null && s.expiresAt <= t) log('expired', s);
       else next.set(token, s);
     }
+    const changed = next.size !== sessions.size;
     sessions = next;
+    if (changed) saveAll();
   }
 
   function create(mode) {
@@ -75,7 +83,7 @@ function createSessionCore({
     });
     put(s);
     log('created', s);
-    if (mode === 'keep') keptChanged();
+    saveAll();
     return { ...s };
   }
 
@@ -93,7 +101,7 @@ function createSessionCore({
     put(updated);
     if (s.lastSeen === undefined) log('first-report', updated, { hostname: updated.hostname, rustdeskId: updated.rustdeskId });
     const identityChanged = updated.hostname !== s.hostname || updated.rustdeskId !== s.rustdeskId;
-    if (updated.mode === 'keep' && (s.lastSeen === undefined || identityChanged)) keptChanged();
+    if (s.lastSeen === undefined || identityChanged) saveAll();
     return true;
   }
 
@@ -105,7 +113,7 @@ function createSessionCore({
     const updated = Object.freeze({ ...s, askingUntil: now() + askTtlMs });
     put(updated);
     log('asked', updated, { hostname: updated.hostname });
-    keptChanged();
+    saveAll();
     return true;
   }
 
@@ -126,7 +134,7 @@ function createSessionCore({
     next.delete(token);
     sessions = next;
     log('removed', s);
-    if (s.mode === 'keep') keptChanged();
+    saveAll();
     return true;
   }
 

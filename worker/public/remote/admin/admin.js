@@ -107,6 +107,20 @@
     return li;
   }
 
+  const EVENT_TEXT = { created: 'code used', 'first-report': 'connected', asked: 'asked for help (kept)', removed: 'removed', expired: 'session ended' };
+
+  async function refreshLog() {
+    try {
+      const lines = await api('/log');
+      $('log').replaceChildren(...lines.map((l) => {
+        const when = new Date(l.t).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+        const what = [EVENT_TEXT[l.event] || l.event, l.mode === 'keep' ? 'kept' : 'once', l.hostname].filter(Boolean).join(' · ');
+        return el('li', '', `${when}  ${what}`);
+      }));
+      $('logEmpty').hidden = lines.length > 0;
+    } catch { /* shown by refresh() */ }
+  }
+
   async function refresh() {
     try {
       const data = await api('/sessions');
@@ -124,6 +138,8 @@
   $('copyCode').addEventListener('click', copyCode);
   loadBrand();
   refresh();
+  refreshLog();
   setInterval(refresh, POLL_MS);
+  setInterval(refreshLog, POLL_MS * 5);
   setInterval(tickCode, 1000);
 })();

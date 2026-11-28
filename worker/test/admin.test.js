@@ -98,3 +98,19 @@ test('cross-site POST is refused', async () => {
   const res = await call('/remote/admin/api/new-code', { method: 'POST', headers: { origin: 'https://evil.example' } });
   assert.equal(res.status, 403);
 });
+
+test('session log is shown newest first, at most 100 lines', async () => {
+  const { hub, call } = setup();
+  const lines = Array.from({ length: 150 }, (_, i) => ({ t: `2026-11-28T10:${String(i % 60).padStart(2, '0')}:00Z`, event: 'created', token8: `tok${i}`, mode: 'once' }));
+  hub.log = () => lines;
+  const res = await call('/remote/admin/api/log');
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.length, 100);
+  assert.equal(body[0].token8, 'tok149');
+});
+
+test('session log needs the engineer login', async () => {
+  const { call } = setup();
+  assert.equal((await call('/remote/admin/api/log', {}, null)).status, 403);
+});
