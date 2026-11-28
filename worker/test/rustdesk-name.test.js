@@ -1,26 +1,37 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { encodeRustdeskName, decodeRustdeskName } = require('../src/core/rustdesk-name');
+const { encodeRustdeskName, decodeRustdeskName, MAX_NAME_LENGTH } = require('../src/core/rustdesk-name');
 
-const API = `https://remote.example.com/c/${'ab'.repeat(32)}`;
+const TOKEN = 'Abc_-0123456789xyzABCD';
+const API = `https://vp-remote.boondock-services.workers.dev/r/${TOKEN}`;
 
 test('round trip keeps the api url', () => {
   assert.equal(decodeRustdeskName(encodeRustdeskName(API)).api, API);
 });
 
 test('name is file-name safe', () => {
-  const name = encodeRustdeskName(API);
-  assert.match(name, /^rustdesk--[A-Za-z0-9_-]+\.exe$/);
-  assert.ok(name.length < 200, `length ${name.length}`);
+  assert.match(encodeRustdeskName(API), /^rustdesk--[A-Za-z0-9_-]+\.exe$/);
 });
 
-test('decoded config has exactly host, key, api, relay with empty host/key/relay', () => {
+test('name is short enough for Windows paths (MAX_PATH 260) with room for long Downloads folders', () => {
+  const name = encodeRustdeskName(API);
+  assert.ok(name.length <= MAX_NAME_LENGTH, `length ${name.length}`);
+  assert.ok(MAX_NAME_LENGTH <= 130);
+  // A long OneDrive Downloads folder plus a browser " (1)" suffix still fits.
+  const path = `C:\\Users\\firstname.lastname\\OneDrive - Example Company Ltd\\Downloads\\${name.replace('.exe', ' (1).exe')}`;
+  assert.ok(path.length < 260, `path ${path.length}`);
+});
+
+test('only the api is set; host, key and relay decode as empty (RustDesk defaults)', () => {
   const cfg = decodeRustdeskName(encodeRustdeskName(API));
-  assert.deepEqual(Object.keys(cfg).sort(), ['api', 'host', 'key', 'relay']);
-  assert.equal(cfg.host, '');
-  assert.equal(cfg.key, '');
-  assert.equal(cfg.relay, '');
+  assert.deepEqual(cfg, { host: '', key: '', api: API, relay: '' });
+  const json = Buffer.from([...encodeRustdeskName(API).slice(10, -4)].reverse().join(''), 'base64url').toString();
+  assert.deepEqual(Object.keys(JSON.parse(json)), ['api']);
+});
+
+test('throws when the resulting name would be too long', () => {
+  assert.throws(() => encodeRustdeskName(`https://${'x'.repeat(120)}.example.com/r/${TOKEN}`), /too long/);
 });
 
 test('browser duplicate suffix " (1)" still decodes', () => {
@@ -29,7 +40,6 @@ test('browser duplicate suffix " (1)" still decodes', () => {
 });
 
 test('matches the spike file name that RustDesk 1.5.3 accepted', () => {
-  // Spike 28 Nov 2026: JSON {"host":"127.0.0.1","key":"","api":"http://127.0.0.1:8099/c/TESTTOKEN42","relay":"127.0.0.1"}
   const json = '{"host":"127.0.0.1","key":"","api":"http://127.0.0.1:8099/c/TESTTOKEN42","relay":"127.0.0.1"}';
   const spikeName = `rustdesk--${[...Buffer.from(json).toString('base64url')].reverse().join('')}.exe`;
   assert.equal(decodeRustdeskName(spikeName).api, 'http://127.0.0.1:8099/c/TESTTOKEN42');

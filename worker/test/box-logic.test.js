@@ -26,7 +26,7 @@ test('keepStore survives a storage that throws', () => {
   const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
   const store = keepStore(broken, 'k');
   assert.equal(store.get(), null);
-  store.set('a'.repeat(64));
+  store.set('Abc_-0123456789xyzABCD');
   store.clear();
 });
 
@@ -34,8 +34,8 @@ test('keepStore round trip and rejects junk', () => {
   const mem = new Map();
   const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
   const store = keepStore(storage, 'k');
-  store.set('a'.repeat(64));
-  assert.equal(store.get(), 'a'.repeat(64));
+  store.set('Abc_-0123456789xyzABCD');
+  assert.equal(store.get(), 'Abc_-0123456789xyzABCD');
   mem.set('k', 'not-a-token');
   assert.equal(store.get(), null);
   store.clear();

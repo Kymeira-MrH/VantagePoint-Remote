@@ -8,3 +8,4 @@ server/vendor/*.exe
 node_modules/
 
 .superpowers/
+.gstack/

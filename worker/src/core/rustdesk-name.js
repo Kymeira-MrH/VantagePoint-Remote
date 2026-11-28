@@ -4,6 +4,9 @@
 // Unsigned plain JSON is accepted. URL-safe base64 has no "/" or "+", so a full api URL fits.
 
 const PREFIX = 'rustdesk--';
+// Windows will not start a program whose full path exceeds 260 characters (MAX_PATH). Keeping the name
+// at or under 130 leaves room for long Downloads folders (OneDrive, long user names) and " (1)" suffixes.
+const MAX_NAME_LENGTH = 130;
 
 function reverse(s) {
   return [...s].reverse().join('');
@@ -11,14 +14,16 @@ function reverse(s) {
 
 /**
  * File name that makes the official RustDesk client report to `api`.
- * host/key/relay stay empty so RustDesk uses its public servers.
- * @param {string} api e.g. https://remote.example.com/c/<token>
+ * Only api is written: RustDesk's serde defaults leave host/key/relay empty (its public servers).
+ * @param {string} api e.g. https://remote.example.com/r/<token>
  * @returns {string}
+ * @throws when the name would exceed MAX_NAME_LENGTH
  */
 function encodeRustdeskName(api) {
   if (typeof api !== 'string' || !/^https?:\/\/[^\s]+$/.test(api)) throw new Error('api must be an http(s) URL');
-  const json = JSON.stringify({ host: '', key: '', api, relay: '' });
-  return `${PREFIX}${reverse(Buffer.from(json).toString('base64url'))}.exe`;
+  const name = `${PREFIX}${reverse(Buffer.from(JSON.stringify({ api })).toString('base64url'))}.exe`;
+  if (name.length > MAX_NAME_LENGTH) throw new Error(`RustDesk file name too long (${name.length} > ${MAX_NAME_LENGTH})`);
+  return name;
 }
 
 function tryConfig(part) {
@@ -55,4 +60,4 @@ function decodeRustdeskName(fileName) {
   throw new Error('Failed to parse');
 }
 
-module.exports = { encodeRustdeskName, decodeRustdeskName };
+module.exports = { encodeRustdeskName, decodeRustdeskName, MAX_NAME_LENGTH };

@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 const MAX_FIELD = 128;
-const TOKEN_RE = /^[0-9a-f]{64}$/;
+const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/; // 16 random bytes, base64url: short enough for the RustDesk file name
 const FIELDS = Object.freeze({ id: 'rustdeskId', hostname: 'hostname', username: 'username', os: 'os' });
 
 function cleanField(value) {
@@ -67,7 +67,7 @@ function createSessionCore({
     const t = now();
     const expiresAt = mode === 'once' ? t + onceTtlMs : null;
     const s = Object.freeze({
-      token: crypto.randomBytes(32).toString('hex'),
+      token: crypto.randomBytes(16).toString('base64url'),
       mode,
       createdAt: t,
       expiresAt,
@@ -133,4 +133,4 @@ function createSessionCore({
   return { create, get, report, ask, list, remove };
 }
 
-module.exports = { createSessionCore };
+module.exports = { createSessionCore, TOKEN_RE };

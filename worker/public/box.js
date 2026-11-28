@@ -6,7 +6,7 @@
   'use strict';
 
   const KEEP_KEY = 'vpRemoteKeep';
-  const TOKEN_RE = /^[0-9a-f]{64}$/;
+  const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
   const GENERIC_ERROR = 'Something went wrong. Please ring your engineer.';
 
   const cleanCode = (s) => String(s || '').replace(/\D/g, '').slice(0, 6);

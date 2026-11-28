@@ -1,0 +1,40 @@
+{
+  // VP Remote by VantagePoint Networks — Cloudflare Worker. See SETUP.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vp-remote",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/remote/admin", "/remote/admin/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "RemoteHub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RemoteHub"] }],
+  "r2_buckets": [{ "binding": "RUSTDESK", "bucket_name": "vp-remote-rustdesk" }],
+  "observability": { "enabled": true },
+  "vars": {
+    // Your public address for this Worker, e.g. https://vp-remote.<your-account>.workers.dev
+    "PUBLIC_BASE_URL": "https://vp-remote.example.workers.dev",
+    // Websites allowed to show the box (comma separated)
+    "ALLOWED_ORIGINS": "https://www.example.com",
+    "ENGINEER_NAME": "Your name",
+    "ENGINEER_PHONE": "Your phone",
+    "BRAND_TITLE": "Your Business Remote Support",
+    "BRAND_LOGO_URL": "",
+    "BRAND_ACCENT": "#f5b335",
+    // Days 0=Sun..6=Sat, then opening hours (UK time)
+    "HOURS": "1-5 09:00-17:30",
+    // Who may open /remote/admin (must match your Cloudflare Access login)
+    "ADMIN_EMAILS": "you@example.com",
+    // From Cloudflare Zero Trust > Access > your application
+    "ACCESS_TEAM_DOMAIN": "your-team.cloudflareaccess.com",
+    "ACCESS_AUD": "your-application-audience-tag",
+    // Official RustDesk 1.5.3 x86_64 (matches GitHub's published digest)
+    "RUSTDESK_SHA256": "523ba0efbf62a21739961b62c7daaffb44d3da86139c546b364fd4e1333ed249",
+    "POWERED_BY": "1"
+  }
+}

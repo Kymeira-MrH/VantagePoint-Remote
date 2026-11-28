@@ -1,4 +1,5 @@
 'use strict';
+const { encodeRustdeskName } = require('./core/rustdesk-name');
 
 const DEFAULT_ACCENT = '#f5b335';
 const ACCENT_RE = /^#[0-9a-f]{6}$/i;
@@ -38,10 +39,19 @@ function parseHours(raw) {
   return Object.freeze({ days: parseDays(m[1]), open: m[2], close: m[3] });
 }
 
+function checkNameFits(url) {
+  try {
+    encodeRustdeskName(`${url}/r/${'x'.repeat(22)}`);
+  } catch {
+    throw new Error('Setting PUBLIC_BASE_URL is too long for the RustDesk file name; use a shorter address (e.g. remote.yourdomain.co.uk)');
+  }
+  return url;
+}
+
 function parseBaseUrl(env, devNoAuth) {
   const url = required(env, 'PUBLIC_BASE_URL').replace(/\/+$/, '');
-  if (url.startsWith('https://')) return url;
-  if (devNoAuth && LOCAL_URL_RE.test(url)) return url;
+  if (url.startsWith('https://')) return checkNameFits(url);
+  if (devNoAuth && LOCAL_URL_RE.test(url)) return checkNameFits(url);
   throw new Error('Setting PUBLIC_BASE_URL must start with https://');
 }
 

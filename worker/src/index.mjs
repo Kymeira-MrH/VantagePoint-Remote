@@ -1,0 +1,118 @@
+// VP Remote Worker entry. Routes:
+//   /remote/admin/*  engineer only (Cloudflare Access JWT verified here), page from static assets, API in the hub
+//   /api/remote/*    public: website box, downloads, RustDesk reports -> the hub
+//   everything else  static assets (box.js, box-demo.html)
+import { DurableObject } from 'cloudflare:workers';
+import settingsMod from './settings.js';
+import publicMod from './public.js';
+import adminMod from './admin.js';
+import accessMod from './access.js';
+import codesMod from './core/codes.js';
+import limitMod from './core/rate-limit.js';
+import sessionsMod from './core/sessions.js';
+
+const { readSettings } = settingsMod;
+const { handlePublic } = publicMod;
+const { handleAdmin } = adminMod;
+const { verifyAccessJwt, createKeyFetcher } = accessMod;
+
+const LOG_LIMIT = 500;
+const ADMIN_EMAIL_HEADER = 'x-vpr-admin-email';
+
+let keyFetcher = null;
+
+async function signedInEngineer(request, settings) {
+  if (settings.devNoAuth) return 'dev@localhost';
+  keyFetcher ||= createKeyFetcher(settings.accessTeamDomain);
+  const email = await verifyAccessJwt(request.headers.get('cf-access-jwt-assertion'), {
+    teamDomain: settings.accessTeamDomain, aud: settings.accessAud, getKeys: keyFetcher,
+  });
+  return email && settings.adminEmails.includes(email) ? email : null;
+}
+
+function hubStub(env) {
+  return env.HUB.get(env.HUB.idFromName('main'));
+}
+
+export default {
+  async fetch(request, env) {
+    let settings;
+    try {
+      settings = readSettings(env);
+    } catch (err) {
+      return new Response(`VP Remote is not set up yet: ${err.message}`, { status: 500 });
+    }
+    const { pathname } = new URL(request.url);
+
+    if (pathname === '/remote/admin' || pathname.startsWith('/remote/admin/')) {
+      const email = await signedInEngineer(request, settings);
+      if (!email) return new Response('Forbidden', { status: 403 });
+      if (pathname.startsWith('/remote/admin/api/')) {
+        const forwarded = new Request(request);
+        forwarded.headers.set(ADMIN_EMAIL_HEADER, email);
+        return hubStub(env).fetch(forwarded);
+      }
+      if (pathname === '/remote/admin') return Response.redirect(new URL('/remote/admin/', request.url), 301);
+      return env.ASSETS.fetch(request);
+    }
+
+    if (pathname.startsWith('/api/remote/') || pathname.startsWith('/r/')) {
+      const forwarded = new Request(request);
+      forwarded.headers.delete(ADMIN_EMAIL_HEADER);
+      return hubStub(env).fetch(forwarded);
+    }
+
+    return env.ASSETS.fetch(request);
+  },
+};
+
+/** One instance holds all codes, sessions and kept clients for this engineer. */
+export class RemoteHub extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.env = env;
+    this.settings = readSettings(env);
+    this.hub = null;
+    this.log = [];
+    ctx.blockConcurrencyWhile(async () => {
+      const kept = (await ctx.storage.get('kept')) || [];
+      this.log = (await ctx.storage.get('log')) || [];
+      this.hub = {
+        codes: codesMod.createCodeStore(),
+        limiter: limitMod.createLimiter(),
+        sessions: sessionsMod.createSessionCore({
+          kept,
+          onKeptChange: (list) => { ctx.storage.put('kept', list); },
+          onLog: (line) => {
+            this.log = [...this.log, line].slice(-LOG_LIMIT);
+            ctx.storage.put('log', this.log);
+          },
+        }),
+      };
+    });
+  }
+
+  /** The pinned RustDesk build; the object name carries its SHA-256 (checked by scripts/fetch-rustdesk.mjs). */
+  async getExe() {
+    const obj = await this.env.RUSTDESK.get(`rustdesk-${this.settings.rustdeskSha256}.exe`);
+    if (!obj) {
+      console.error('RustDesk file for RUSTDESK_SHA256 not found in R2; run scripts/fetch-rustdesk.mjs');
+      return null;
+    }
+    return { body: obj.body, size: obj.size };
+  }
+
+  async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/remote/admin/api/')) {
+      const email = request.headers.get(ADMIN_EMAIL_HEADER);
+      return handleAdmin(request, {
+        settings: this.settings,
+        hub: this.hub,
+        verify: async () => email,
+        serveAsset: async () => new Response('Not found', { status: 404 }),
+      });
+    }
+    return handlePublic(request, { settings: this.settings, hub: this.hub, getExe: () => this.getExe() });
+  }
+}

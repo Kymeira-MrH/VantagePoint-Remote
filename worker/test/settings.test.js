@@ -38,6 +38,10 @@ test('reads settings with defaults', () => {
   assert.ok(Object.isFrozen(s));
 });
 
+test('rejects a PUBLIC_BASE_URL long enough to make the RustDesk file name too long', () => {
+  assert.throws(() => readSettings({ ...ENV, PUBLIC_BASE_URL: `https://${'x'.repeat(90)}.example.com` }), /PUBLIC_BASE_URL is too long/);
+});
+
 test('POWERED_BY=0 turns the footer off; DEV_NO_AUTH=1 is read', () => {
   const s = readSettings({ ...ENV, POWERED_BY: '0', DEV_NO_AUTH: '1' });
   assert.equal(s.poweredBy, false);

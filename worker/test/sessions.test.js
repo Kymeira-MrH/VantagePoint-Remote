@@ -19,6 +19,17 @@ function setup(kept = []) {
   return { core, saved, logs, advance: (ms) => { t += ms; }, now: () => t };
 }
 
+test('tokens are 22-char base64url (128 bits) and unique', () => {
+  const { core } = setup();
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const { token } = core.create('once');
+    assert.match(token, /^[A-Za-z0-9_-]{22}$/);
+    seen.add(token);
+  }
+  assert.equal(seen.size, 200);
+});
+
 test('report attaches id/hostname/username/os from sysinfo body', () => {
   const { core } = setup();
   const s = core.create('once');
@@ -42,7 +53,7 @@ test('heartbeat updates lastSeen', () => {
 
 test('report on unknown token returns false and creates nothing', () => {
   const { core } = setup();
-  assert.equal(core.report('f'.repeat(64), 'sysinfo', SYSINFO), false);
+  assert.equal(core.report('Fbc_-0123456789xyzABCD', 'sysinfo', SYSINFO), false);
   assert.equal(core.list().length, 0);
 });
 
@@ -98,7 +109,7 @@ test('ask on a once or unknown token returns false', () => {
   const { core } = setup();
   const once = core.create('once');
   assert.equal(core.ask(once.token), false);
-  assert.equal(core.ask('a'.repeat(64)), false);
+  assert.equal(core.ask('Abc_-0123456789xyzABCD'), false);
 });
 
 test('remove deletes a kept client and reports the new list', () => {
@@ -144,6 +155,6 @@ test('long and non-string fields are capped or ignored', () => {
 });
 
 test('ignores malformed kept entries', () => {
-  const { core } = setup([null, { token: 5 }, { token: 'a'.repeat(64), mode: 'once' }]);
+  const { core } = setup([null, { token: 5 }, { token: 'Abc_-0123456789xyzABCD', mode: 'once' }]);
   assert.equal(core.list().length, 0);
 });

@@ -1,7 +1,7 @@
 'use strict';
 
 const PREFIX = '/remote/admin';
-const SESSION_RE = /^\/api\/sessions\/([0-9a-f]{64})$/;
+const SESSION_RE = /^\/api\/sessions\/([A-Za-z0-9_-]{22})$/;
 
 function json(status, obj) {
   return new Response(JSON.stringify(obj), {

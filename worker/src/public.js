@@ -10,12 +10,15 @@ const MSG = Object.freeze({
   badMode: 'Choose Use once or Keep on this PC.',
   noDownload: 'Download unavailable. Please ring your engineer.',
 });
-const TOKEN_RE = /^[0-9a-f]{64}$/;
-const REPORT_RE = /^\/c\/([0-9a-f]{64})\/api\/(sysinfo|heartbeat|sysinfo_ver)$/;
+const REPORT_PREFIX = '/r'; // short: it is inside the RustDesk file name
+const { TOKEN_RE } = require('./core/sessions');
+const REPORT_RE = /^\/r\/([A-Za-z0-9_-]{22})\/api\/(sysinfo|heartbeat|sysinfo_ver)$/;
 const DOWNLOAD_RE = /^\/download\/([^/]+)$/;
 
 // RustDesk skips re-uploading sysinfo when this matches what it stored, so make it differ per instance.
-const SYSINFO_VER = crypto.randomUUID();
+// Created on first use: Workers forbid random values at global scope.
+let sysinfoVer = null;
+const getSysinfoVer = () => (sysinfoVer ||= crypto.randomUUID());
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -72,7 +75,7 @@ async function download(token, { settings, hub, getExe }) {
   if (!TOKEN_RE.test(token) || !hub.sessions.get(token)) return json(404, { error: 'Not found' });
   const exe = await getExe();
   if (!exe) return json(503, { error: MSG.noDownload });
-  const name = encodeRustdeskName(`${settings.publicBaseUrl}${PREFIX}/c/${token}`);
+  const name = encodeRustdeskName(`${settings.publicBaseUrl}${REPORT_PREFIX}/${token}`);
   return new Response(exe.body, {
     status: 200,
     headers: {
@@ -86,7 +89,7 @@ async function download(token, { settings, hub, getExe }) {
 }
 
 async function report(request, hub, token, kind) {
-  if (kind === 'sysinfo_ver') return new Response(SYSINFO_VER, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (kind === 'sysinfo_ver') return new Response(getSysinfoVer(), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   const body = await readJson(request).catch(() => ({}));
   hub.sessions.report(token, kind, body);
   return json(200, {});
@@ -104,8 +107,12 @@ function status(settings, cors) {
 async function route(request, deps) {
   const { settings, hub } = deps;
   const cors = corsHeaders(request, settings);
-  const path = new URL(request.url).pathname.slice(PREFIX.length);
+  const fullPath = new URL(request.url).pathname;
   const method = request.method;
+  const rp = REPORT_RE.exec(fullPath);
+  if (method === 'POST' && rp) return report(request, hub, rp[1], rp[2]);
+  if (!fullPath.startsWith(`${PREFIX}/`)) return json(404, { error: 'Not found' }, cors);
+  const path = fullPath.slice(PREFIX.length);
   if (method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' } });
   }
@@ -113,8 +120,6 @@ async function route(request, deps) {
   if (method === 'POST' && path === '/code') return postCode(request, deps, cors);
   const dl = DOWNLOAD_RE.exec(path);
   if (method === 'GET' && dl) return download(dl[1], deps);
-  const rp = REPORT_RE.exec(path);
-  if (method === 'POST' && rp) return report(request, hub, rp[1], rp[2]);
   return json(404, { error: 'Not found' }, cors);
 }
 
@@ -136,4 +141,4 @@ async function handlePublic(request, deps) {
   }
 }
 
-module.exports = { handlePublic, PREFIX };
+module.exports = { handlePublic, PREFIX, REPORT_PREFIX };

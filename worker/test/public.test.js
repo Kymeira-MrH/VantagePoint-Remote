@@ -44,14 +44,14 @@ test('good code (once) returns a download whose file reports to this session', a
   const res = await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'once' });
   assert.equal(res.status, 200);
   const body = await res.json();
-  assert.match(body.download, /^\/api\/remote\/download\/[0-9a-f]{64}$/);
+  assert.match(body.download, /^\/api\/remote\/download\/[A-Za-z0-9_-]{22}$/);
   assert.equal(body.keepToken, undefined);
   const token = body.download.split('/').pop();
   const dl = await call(body.download);
   assert.equal(dl.status, 200);
   assert.equal(dl.headers.get('content-type'), 'application/vnd.microsoft.portable-executable');
   const name = /filename="([^"]+)"/.exec(dl.headers.get('content-disposition'))[1];
-  assert.equal(decodeRustdeskName(name).api, `${BASE}/api/remote/c/${token}`);
+  assert.equal(decodeRustdeskName(name).api, `${BASE}/r/${token}`);
   assert.deepEqual(new Uint8Array(await dl.arrayBuffer()), EXE);
 });
 
@@ -96,7 +96,7 @@ test('download works twice for the same token (browser retry)', async () => {
 
 test('unknown download token 404; missing exe 503', async () => {
   const a = setup();
-  assert.equal((await a.call(`/api/remote/download/${'a'.repeat(64)}`)).status, 404);
+  assert.equal((await a.call(`/api/remote/download/${'Abc_-0123456789xyzABCD'}`)).status, 404);
   const b = setup({ exe: false });
   const s = b.hub.sessions.create('once');
   assert.equal((await b.call(`/api/remote/download/${s.token}`)).status, 503);
@@ -126,10 +126,10 @@ test('bad mode, invalid JSON and oversize body are rejected', async () => {
 test('RustDesk reports attach to the session; unknown token still 200 {}', async () => {
   const { hub, postJson } = setup();
   const s = hub.sessions.create('once');
-  const res = await postJson(`/api/remote/c/${s.token}/api/sysinfo`, { id: '123456789', hostname: 'TEST-PC' });
+  const res = await postJson(`/r/${s.token}/api/sysinfo`, { id: '123456789', hostname: 'TEST-PC' });
   assert.deepEqual(await res.json(), {});
   assert.equal(hub.sessions.get(s.token).hostname, 'TEST-PC');
-  const unk = await postJson(`/api/remote/c/${'b'.repeat(64)}/api/heartbeat`, { id: '1' });
+  const unk = await postJson(`/r/${'Zbc_-0123456789xyzABCD'}/api/heartbeat`, { id: '1' });
   assert.equal(unk.status, 200);
   assert.deepEqual(await unk.json(), {});
 });
@@ -137,7 +137,7 @@ test('RustDesk reports attach to the session; unknown token still 200 {}', async
 test('sysinfo_ver returns a non-empty value', async () => {
   const { hub, postJson } = setup();
   const s = hub.sessions.create('once');
-  const text = await (await postJson(`/api/remote/c/${s.token}/api/sysinfo_ver`, '')).text();
+  const text = await (await postJson(`/r/${s.token}/api/sysinfo_ver`, '')).text();
   assert.ok(text.length > 0 && text !== '{}');
 });
 
