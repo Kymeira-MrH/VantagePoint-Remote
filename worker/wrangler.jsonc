@@ -31,9 +31,9 @@
     "HOURS": "1-5 09:00-17:30",
     // Who may open /remote/admin (must match your Cloudflare Access login)
     "ADMIN_EMAILS": "you@example.com",
-    // From Cloudflare Zero Trust > Access > your application
-    "ACCESS_TEAM_DOMAIN": "your-team.cloudflareaccess.com",
-    "ACCESS_AUD": "your-application-audience-tag",
+    // From Cloudflare Zero Trust > Access > your application (admin page stays locked until both are set)
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
     // Official RustDesk 1.5.3 x86_64 (matches GitHub's published digest)
     "RUSTDESK_SHA256": "523ba0efbf62a21739961b62c7daaffb44d3da86139c546b364fd4e1333ed249",
     "POWERED_BY": "1"
