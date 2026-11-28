@@ -1,6 +1,10 @@
 /* VP Remote website box — "Remote support" button + panel.
  * Usage: <script src="https://<your-remote-address>/box.js" defer></script>
  * Optional: data-server="https://<your-remote-address>" (defaults to where this script came from).
+ * Optional: data-position="left" puts the button bottom-left (e.g. when a chat widget is bottom-right).
+ * Header link instead of the floating button: give any link on the page data-vp-remote-open, e.g.
+ *   <a href="#remote-support" data-vp-remote-open>Remote support</a>
+ * The panel then drops from the top right; data-top="72px" sets how far down (default 80px).
  * Runs in a shadow root so it neither inherits nor leaks page styles. Text is set with textContent only. */
 (function (root) {
   'use strict';
@@ -29,6 +33,11 @@
     };
   }
 
+  const side = (value) => (String(value || '').toLowerCase() === 'left' ? 'left' : 'right');
+
+  /** A site link with data-vp-remote-open replaces the floating button; the panel then drops from the top. */
+  const placement = ({ hasHeaderLink, position }) => ({ floating: !hasHeaderLink, side: side(position), top: Boolean(hasHeaderLink) });
+
   function outcome(status, body) {
     if (status === 200 && body && body.open) return { state: 'open', keepToken: body.keepToken };
     if (status === 200 && body && body.download) return { state: 'download', download: body.download, keepToken: body.keepToken || null };
@@ -37,7 +46,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { cleanCode, formatCode, isWindowsDesktop, keepStore, outcome };
+    module.exports = { cleanCode, formatCode, isWindowsDesktop, keepStore, outcome, side, placement };
   }
   if (typeof document === 'undefined') return;
 
@@ -84,6 +93,9 @@
   ol b { color: var(--ink); }
   .trust { font-size: 13px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 4px; }
   .trust a { color: var(--dim); }
+  :host(.left) .btn-open, :host(.left) .panel { right: auto; left: max(16px, calc(env(safe-area-inset-left, 0px) + 16px)); }
+  :host(.no-float) .btn-open { display: none; }
+  :host(.top) .panel { bottom: auto; top: var(--top, 80px); max-height: calc(100vh - var(--top, 80px) - 16px); }
   @media (prefers-reduced-motion: no-preference) { .panel:not([hidden]) { animation: rise .18s ease-out; } @keyframes rise { from { opacity: 0; transform: translateY(8px); } } }
   `;
 
@@ -101,7 +113,13 @@
   }
 
   function build() {
-    const host = h('div', { 'data-vp-remote': '' });
+    const place = placement({
+      hasHeaderLink: Boolean(document.querySelector('[data-vp-remote-open]')),
+      position: script && script.dataset.position,
+    });
+    const classes = [place.side, place.floating ? '' : 'no-float', place.top ? 'top' : ''].filter(Boolean).join(' ');
+    const host = h('div', { 'data-vp-remote': '', class: classes });
+    if (script && /^\d{1,3}px$/.test(script.dataset.top || '')) host.style.setProperty('--top', script.dataset.top);
     const shadow = host.attachShadow({ mode: 'open' });
     const dot = h('i', { class: 'dot' });
     const openBtn = h('button', { class: 'btn-open', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'vpr-panel' }, dot, h('span', { text: 'Remote support' }));
@@ -115,15 +133,24 @@
     const ui = build();
     let status = null;
 
+    let opener = ui.openBtn;
+
     function show(open) {
       ui.panel.hidden = !open;
-      ui.openBtn.setAttribute('aria-expanded', String(open));
+      for (const el of [ui.openBtn, ...document.querySelectorAll('[data-vp-remote-open]')]) el.setAttribute('aria-expanded', String(open));
       if (open) {
         const first = ui.panel.querySelector('input.code, .go, .x');
         if (first) first.focus();
-      } else {
-        ui.openBtn.focus();
+      } else if (opener && opener.isConnected) {
+        opener.focus();
       }
+    }
+
+    function toggle(from) {
+      opener = from;
+      const opening = ui.panel.hidden;
+      if (opening) renderStart();
+      show(opening);
     }
 
     function header() {
@@ -239,10 +266,12 @@
       return renderForm('');
     }
 
-    ui.openBtn.addEventListener('click', () => {
-      const opening = ui.panel.hidden;
-      if (opening) renderStart();
-      show(opening);
+    ui.openBtn.addEventListener('click', () => toggle(ui.openBtn));
+    document.addEventListener('click', (e) => {
+      const link = e.target instanceof Element && e.target.closest('[data-vp-remote-open]');
+      if (!link) return;
+      e.preventDefault();
+      toggle(link);
     });
     ui.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
 

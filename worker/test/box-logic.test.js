@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { cleanCode, formatCode, isWindowsDesktop, keepStore, outcome } = require('../public/box.js');
+const { cleanCode, formatCode, isWindowsDesktop, keepStore, outcome, side, placement } = require('../public/box.js');
 
 test('cleanCode keeps up to 6 digits', () => {
   assert.equal(cleanCode('482 913'), '482913');
@@ -40,6 +40,19 @@ test('keepStore round trip and rejects junk', () => {
   assert.equal(store.get(), null);
   store.clear();
   assert.equal(mem.has('k'), false);
+});
+
+test('side defaults to right; data-position="left" moves it left', () => {
+  assert.equal(side(undefined), 'right');
+  assert.equal(side('left'), 'left');
+  assert.equal(side('LEFT'), 'left');
+  assert.equal(side('middle'), 'right');
+});
+
+test('placement: a header link replaces the floating button and the panel drops from the top', () => {
+  assert.deepEqual(placement({ hasHeaderLink: false, position: undefined }), { floating: true, side: 'right', top: false });
+  assert.deepEqual(placement({ hasHeaderLink: false, position: 'left' }), { floating: true, side: 'left', top: false });
+  assert.deepEqual(placement({ hasHeaderLink: true, position: undefined }), { floating: false, side: 'right', top: true });
 });
 
 test('outcome maps API answers to box states', () => {
