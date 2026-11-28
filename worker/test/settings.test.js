@@ -29,7 +29,7 @@ test('reads settings with defaults', () => {
   assert.equal(s.publicBaseUrl, 'https://remote.example.com');
   assert.deepEqual(s.allowedOrigins, ['https://www.example.com', 'https://example.com']);
   assert.deepEqual(s.engineer, { name: 'Ashley', phone: '01234 567890' });
-  assert.deepEqual(s.brand, { title: 'Boondock Remote Support', logoUrl: '', accent: '#f5b335' });
+  assert.deepEqual(s.brand, { title: 'Boondock Remote Support', logoUrl: '', accent: '#f5b335', theme: 'amber' });
   assert.deepEqual(s.hours, { days: [1, 2, 3, 4, 5], open: '09:00', close: '17:30' });
   assert.deepEqual(s.adminEmails, ['ashley@example.com']);
   assert.equal(s.rustdeskSha256, 'abc123');
@@ -77,4 +77,10 @@ test('isOpenNow uses UK time with an exclusive close', () => {
 
 test('DEV_NO_AUTH=1 is refused on a real https address (would open the admin page to everyone)', () => {
   assert.throws(() => readSettings({ ...ENV, DEV_NO_AUTH: '1' }), /DEV_NO_AUTH/);
+});
+
+test('BRAND_THEME: amber by default, mono for VantagePoint style, anything else rejected', () => {
+  assert.equal(readSettings(ENV).brand.theme, 'amber');
+  assert.equal(readSettings({ ...ENV, BRAND_THEME: 'mono' }).brand.theme, 'mono');
+  assert.throws(() => readSettings({ ...ENV, BRAND_THEME: 'pink' }), /BRAND_THEME/);
 });

@@ -32,7 +32,8 @@
       $('title').textContent = s.brand.title;
       document.title = `${s.brand.title} · Admin`;
       $('who').textContent = s.engineer.name;
-      if (/^#[0-9a-f]{6}$/i.test(s.brand.accent)) document.documentElement.style.setProperty('--accent', s.brand.accent);
+      if (s.brand.theme === 'mono') document.documentElement.dataset.theme = 'mono';
+      else if (/^#[0-9a-f]{6}$/i.test(s.brand.accent)) document.documentElement.style.setProperty('--accent', s.brand.accent);
       if (s.brand.logoUrl && s.brand.logoUrl.startsWith('https://')) { $('logo').src = s.brand.logoUrl; $('logo').hidden = false; }
       $('powered').hidden = !s.poweredBy;
     } catch { /* branding is cosmetic */ }

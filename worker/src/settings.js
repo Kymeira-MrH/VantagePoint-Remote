@@ -2,6 +2,8 @@
 const { encodeRustdeskName } = require('./core/rustdesk-name');
 
 const DEFAULT_ACCENT = '#f5b335';
+// amber: warm dark panel (Boondock mockup). mono: black and white, Syne/Inter, uppercase buttons (VantagePoint).
+const THEMES = Object.freeze(['amber', 'mono']);
 const ACCENT_RE = /^#[0-9a-f]{6}$/i;
 const HOURS_RE = /^([0-6](?:-[0-6])?(?:,[0-6](?:-[0-6])?)*)\s+((?:[01]\d|2[0-3]):[0-5]\d)-((?:[01]\d|2[0-3]):[0-5]\d)$/;
 const LOCAL_URL_RE = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
@@ -63,7 +65,9 @@ function parseBrand(env) {
   if (!ACCENT_RE.test(accent)) throw new Error('Setting BRAND_ACCENT must be a colour like #f5b335');
   const logoUrl = str(env, 'BRAND_LOGO_URL');
   if (logoUrl && !logoUrl.startsWith('https://')) throw new Error('Setting BRAND_LOGO_URL must start with https://');
-  return Object.freeze({ title: required(env, 'BRAND_TITLE'), logoUrl, accent: accent.toLowerCase() });
+  const theme = str(env, 'BRAND_THEME') || 'amber';
+  if (!THEMES.includes(theme)) throw new Error(`Setting BRAND_THEME must be one of: ${THEMES.join(', ')}`);
+  return Object.freeze({ title: required(env, 'BRAND_TITLE'), logoUrl, accent: accent.toLowerCase(), theme });
 }
 
 /**

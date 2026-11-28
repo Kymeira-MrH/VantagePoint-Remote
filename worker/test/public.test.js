@@ -34,7 +34,7 @@ test('status shape', async () => {
   assert.deepEqual(await res.json(), {
     open: true,
     engineer: { name: 'Ashley', phone: '01234 567890' },
-    brand: { title: 'Boondock Remote Support', logoUrl: '', accent: '#f5b335' },
+    brand: { title: 'Boondock Remote Support', logoUrl: '', accent: '#f5b335', theme: 'amber' },
     poweredBy: true,
   });
 });

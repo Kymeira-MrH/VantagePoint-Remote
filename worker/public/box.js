@@ -5,6 +5,7 @@
  * Header link instead of the floating button: give any link on the page data-vp-remote-open, e.g.
  *   <a href="#remote-support" data-vp-remote-open>Remote support</a>
  * The panel then drops from the top right; data-top="72px" sets how far down (default 80px).
+ * data-light-class="light-mode": follow the site's light-mode class on <body> (used by the "mono" theme).
  * Runs in a shadow root so it neither inherits nor leaks page styles. Text is set with textContent only. */
 (function (root) {
   'use strict';
@@ -59,17 +60,17 @@
   const keep = keepStore(() => root.localStorage, KEEP_KEY);
 
   const CSS = `
-  :host { all: initial; --accent: #f5b335; --bg: #1a1816; --line: #4a4234; --ink: #ece7de; --muted: #b3ab9e; --dim: #8a8377; --ok: #7fc38a; --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace; }
+  :host { all: initial; --accent: #f5b335; --bg: #1a1816; --line: #4a4234; --ink: #ece7de; --muted: #b3ab9e; --dim: #8a8377; --ok: #7fc38a; --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace; --head: var(--font); --accent-ink: #1a1408; --radius: 12px; --radius-sm: 10px; --radius-btn: 999px; }
   * { box-sizing: border-box; }
-  .btn-open { position: fixed; z-index: 2147483000; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); display: flex; gap: 10px; align-items: center; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; cursor: pointer; font: 500 15px/1 var(--font); box-shadow: 0 18px 40px -18px rgba(0,0,0,.8); }
+  .btn-open { position: fixed; z-index: 2147483000; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); display: flex; gap: 10px; align-items: center; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; cursor: pointer; font: 500 15px/1 var(--font); box-shadow: 0 18px 40px -18px rgba(0,0,0,.8); }
   .btn-open:hover, .btn-open:focus-visible { border-color: var(--accent); outline: none; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
   .dot.open { background: var(--ok); }
-  .panel { position: fixed; z-index: 2147483001; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 22px; display: grid; gap: 14px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.85); font: 400 15.5px/1.5 var(--font); }
+  .panel { position: fixed; z-index: 2147483001; right: max(16px, calc(env(safe-area-inset-right, 0px) + 16px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; display: grid; gap: 14px; box-shadow: 0 30px 70px -20px rgba(0,0,0,.85); font: 400 15.5px/1.5 var(--font); }
   .panel[hidden] { display: none; }
   .brand { display: flex; gap: 12px; align-items: center; padding-right: 28px; }
   .brand img { height: 36px; width: auto; }
-  h2 { margin: 0; font: 600 22px/1.2 var(--font); }
+  h2 { margin: 0; font: 600 22px/1.2 var(--head); }
   p { margin: 0; color: var(--muted); }
   .st { font-size: 14px; color: var(--dim); }
   .x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--dim); font-size: 24px; cursor: pointer; line-height: 1; }
@@ -79,12 +80,12 @@
   input.code:focus { outline: none; border-bottom-color: var(--accent); }
   fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
   legend { font-size: 14px; color: var(--dim); padding: 0; margin-bottom: 6px; }
-  .choice { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .choice { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; }
   .choice:has(input:checked) { border-color: var(--accent); }
   .choice input { margin: 4px 0 0; accent-color: var(--accent); }
   .choice b { font-weight: 600; color: var(--ink); }
   .choice span { grid-column: 2; font-size: 13.5px; color: var(--muted); }
-  .go { display: block; width: 100%; text-align: center; text-decoration: none; background: var(--accent); color: #1a1408; border: 0; border-radius: 999px; padding: 14px; font: 600 16px/1 var(--font); cursor: pointer; }
+  .go { display: block; width: 100%; text-align: center; text-decoration: none; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--radius-btn); padding: 14px; font: 600 16px/1 var(--font); cursor: pointer; }
   .go:hover { filter: brightness(1.07); }
   .go:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .go:disabled { opacity: .6; cursor: default; }
@@ -95,6 +96,10 @@
   ol b { color: var(--ink); }
   .trust { font-size: 13px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 4px; }
   .trust a { color: var(--dim); }
+  :host([data-theme="mono"]) { --bg: #111111; --line: rgba(255,255,255,0.14); --ink: #fafafa; --muted: #a3a3a3; --dim: #737373; --accent: #ffffff; --accent-ink: #080808; --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; --head: 'Syne', 'Inter', sans-serif; --radius: 4px; --radius-sm: 2px; --radius-btn: 2px; }
+  :host([data-theme="mono"]) h2 { font-weight: 700; letter-spacing: -.01em; }
+  :host([data-theme="mono"]) .go, :host([data-theme="mono"]) .btn-open { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; }
+  :host([data-theme="mono"][data-light]) { --bg: #f0f4f8; --line: rgba(0,120,180,0.25); --ink: #1a2332; --muted: #4a5f7a; --dim: #4a5f7a; --accent: #0078b4; --accent-ink: #ffffff; }
   :host(.left) .btn-open, :host(.left) .panel { right: auto; left: max(16px, calc(env(safe-area-inset-left, 0px) + 16px)); }
   :host(.no-float) .btn-open { display: none; }
   :host(.top) .panel { bottom: auto; top: var(--top, 80px); max-height: calc(100vh - var(--top, 80px) - 16px); }
@@ -277,9 +282,18 @@
     });
     ui.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
 
+    // Follow the site's own light-mode switch, e.g. data-light-class="light-mode" (class on <body>).
+    const lightClass = script && script.dataset.lightClass;
+    if (lightClass && /^[A-Za-z0-9_-]+$/.test(lightClass)) {
+      const sync = () => ui.host.toggleAttribute('data-light', document.body.classList.contains(lightClass));
+      sync();
+      new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+
     fetch(`${api}/status`).then((r) => r.json()).then((s) => {
       status = s;
-      if (/^#[0-9a-f]{6}$/i.test(s.brand.accent)) ui.host.style.setProperty('--accent', s.brand.accent);
+      if (s.brand.theme === 'mono') ui.host.setAttribute('data-theme', 'mono');
+      else if (/^#[0-9a-f]{6}$/i.test(s.brand.accent)) ui.host.style.setProperty('--accent', s.brand.accent);
       ui.dot.classList.toggle('open', Boolean(s.open));
       ui.dot.title = s.open ? 'Open now' : 'Closed now';
     }).catch(() => { ui.dot.title = 'Remote support is offline'; });

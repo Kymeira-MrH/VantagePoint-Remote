@@ -12,6 +12,16 @@
   --sans: 'IBM Plex Sans', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
+:root { --head: var(--sans); --accent-ink: #1a1408; }
+/* VantagePoint style: black and white, Syne headings, Inter text, square uppercase buttons */
+:root[data-theme="mono"] {
+  --bg: #080808; --panel: #111111; --line: rgba(255,255,255,0.10); --ink: #fafafa; --muted: #a3a3a3;
+  --accent: #ffffff; --accent-ink: #080808; --radius: 2px;
+  --sans: 'Inter', system-ui, sans-serif; --head: 'Syne', 'Inter', sans-serif;
+}
+:root[data-theme="mono"] h1, :root[data-theme="mono"] h2 { font-family: var(--head); letter-spacing: -.01em; }
+:root[data-theme="mono"] .btn { border-radius: 2px; text-transform: uppercase; letter-spacing: .08em; font-size: .78rem; }
+:root[data-theme="mono"] .code { color: #ffffff; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--sans); }
 .top { display: flex; align-items: center; gap: 16px; padding: 24px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--line); }
