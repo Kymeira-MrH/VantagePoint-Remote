@@ -1,10 +1,9 @@
 'use strict';
 const crypto = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
 
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 const MAX_FIELD = 128;
+const TOKEN_RE = /^[0-9a-f]{64}$/;
 const FIELDS = Object.freeze({ id: 'rustdeskId', hostname: 'hostname', username: 'username', os: 'os' });
 
 function cleanField(value) {
@@ -22,37 +21,35 @@ function pickReported(body) {
   return out;
 }
 
-function readKept(file) {
-  try {
-    const list = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return Array.isArray(list) ? list.filter((s) => s && typeof s.token === 'string' && s.mode === 'keep') : [];
-  } catch (err) {
-    if (err.code === 'ENOENT') return [];
-    throw new Error(`kept.json unreadable: ${err.message}`);
-  }
+function restoreKept(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((s) => s && typeof s.token === 'string' && TOKEN_RE.test(s.token) && s.mode === 'keep')
+    .map((s) => Object.freeze({ ...s, expiresAt: null, askingUntil: Number(s.askingUntil) || 0 }));
 }
 
 /**
- * Remote support sessions. Use-once sessions live in memory for onceTtlMs;
- * kept clients persist in <dataDir>/kept.json. Events go to <dataDir>/sessions.log.
- * @param {{dataDir: string, now?: () => number, onceTtlMs?: number}} opts
+ * Remote support sessions, storage-agnostic. Kept clients are handed to onKeptChange for the
+ * caller to persist; events go to onLog. A session is "asking for help" while askingUntil > now.
+ * @param {{now?: () => number, onceTtlMs?: number, askTtlMs?: number, kept?: object[],
+ *   onKeptChange?: (list: object[]) => void, onLog?: (line: object) => void}} opts
  */
-function createSessionStore({ dataDir, now = Date.now, onceTtlMs = TWO_HOURS }) {
-  fs.mkdirSync(dataDir, { recursive: true });
-  const keptFile = path.join(dataDir, 'kept.json');
-  const logFile = path.join(dataDir, 'sessions.log');
-  let sessions = new Map(readKept(keptFile).map((s) => [s.token, Object.freeze({ ...s })]));
+function createSessionCore({
+  now = Date.now, onceTtlMs = TWO_HOURS, askTtlMs = TWO_HOURS, kept = [],
+  onKeptChange = () => {}, onLog = () => {},
+} = {}) {
+  let sessions = new Map(restoreKept(kept).map((s) => [s.token, s]));
 
   function log(event, s, extra = {}) {
-    const line = { t: new Date(now()).toISOString(), event, token8: s.token.slice(0, 8), mode: s.mode, ...extra };
-    fs.appendFileSync(logFile, `${JSON.stringify(line)}\n`);
+    onLog({ t: new Date(now()).toISOString(), event, token8: s.token.slice(0, 8), mode: s.mode, ...extra });
   }
 
-  function saveKept() {
-    const kept = [...sessions.values()].filter((s) => s.mode === 'keep');
-    const tmp = `${keptFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(kept, null, 2));
-    fs.renameSync(tmp, keptFile);
+  function keptChanged() {
+    onKeptChange([...sessions.values()].filter((s) => s.mode === 'keep').map((s) => ({ ...s })));
+  }
+
+  function put(s) {
+    sessions = new Map(sessions).set(s.token, s);
   }
 
   function expireOld() {
@@ -68,15 +65,17 @@ function createSessionStore({ dataDir, now = Date.now, onceTtlMs = TWO_HOURS }) 
   function create(mode) {
     if (mode !== 'once' && mode !== 'keep') throw new Error(`unknown mode: ${mode}`);
     const t = now();
+    const expiresAt = mode === 'once' ? t + onceTtlMs : null;
     const s = Object.freeze({
       token: crypto.randomBytes(32).toString('hex'),
       mode,
       createdAt: t,
-      expiresAt: mode === 'once' ? t + onceTtlMs : null,
+      expiresAt,
+      askingUntil: mode === 'once' ? expiresAt : t + askTtlMs,
     });
-    sessions = new Map(sessions).set(s.token, s);
+    put(s);
     log('created', s);
-    if (mode === 'keep') saveKept();
+    if (mode === 'keep') keptChanged();
     return { ...s };
   }
 
@@ -91,16 +90,30 @@ function createSessionStore({ dataDir, now = Date.now, onceTtlMs = TWO_HOURS }) 
     const s = sessions.get(token);
     if (!s || (kind !== 'sysinfo' && kind !== 'heartbeat')) return false;
     const updated = Object.freeze({ ...s, ...pickReported(body), lastSeen: now() });
-    sessions = new Map(sessions).set(token, updated);
+    put(updated);
     if (s.lastSeen === undefined) log('first-report', updated, { hostname: updated.hostname, rustdeskId: updated.rustdeskId });
     const identityChanged = updated.hostname !== s.hostname || updated.rustdeskId !== s.rustdeskId;
-    if (updated.mode === 'keep' && (s.lastSeen === undefined || identityChanged)) saveKept();
+    if (updated.mode === 'keep' && (s.lastSeen === undefined || identityChanged)) keptChanged();
     return true;
   }
 
-  function list() {
+  /** A kept client entered a valid code: show them as asking for help. */
+  function ask(token) {
     expireOld();
+    const s = sessions.get(token);
+    if (!s || s.mode !== 'keep') return false;
+    const updated = Object.freeze({ ...s, askingUntil: now() + askTtlMs });
+    put(updated);
+    log('asked', updated, { hostname: updated.hostname });
+    keptChanged();
+    return true;
+  }
+
+  function list({ askingOnly = false } = {}) {
+    expireOld();
+    const t = now();
     return [...sessions.values()]
+      .filter((s) => !askingOnly || s.askingUntil > t)
       .map((s) => ({ ...s }))
       .sort((a, b) => (b.lastSeen ?? b.createdAt) - (a.lastSeen ?? a.createdAt));
   }
@@ -113,11 +126,11 @@ function createSessionStore({ dataDir, now = Date.now, onceTtlMs = TWO_HOURS }) 
     next.delete(token);
     sessions = next;
     log('removed', s);
-    if (s.mode === 'keep') saveKept();
+    if (s.mode === 'keep') keptChanged();
     return true;
   }
 
-  return { create, get, report, list, remove };
+  return { create, get, report, ask, list, remove };
 }
 
-module.exports = { createSessionStore };
+module.exports = { createSessionCore };

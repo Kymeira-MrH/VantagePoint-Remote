@@ -1,9 +1,0 @@
-{
-  "publicBaseUrl": "https://remote.example.com",
-  "allowedOrigins": ["https://www.example.com"],
-  "rustdeskExe": "vendor/rustdesk-1.5.3-x86_64.exe",
-  "rustdeskSha256": "REPLACE_WITH_SHA256_OF_OFFICIAL_RUSTDESK_1.5.3",
-  "engineer": { "name": "Ashley", "phone": "01234 567890" },
-  "brand": { "title": "Example Remote Support", "logoUrl": "", "accent": "#f5b335" },
-  "hours": { "days": [1, 2, 3, 4, 5], "open": "09:00", "close": "17:30" }
-}

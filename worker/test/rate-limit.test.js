@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createLimiter } = require('../src/rate-limit');
+const { createLimiter } = require('../src/core/rate-limit');
 
 const MIN = 60 * 1000;
 

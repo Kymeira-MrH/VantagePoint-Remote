@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createCodeStore } = require('../src/codes');
+const { createCodeStore } = require('../src/core/codes');
 
 const MIN15 = 15 * 60 * 1000;
 

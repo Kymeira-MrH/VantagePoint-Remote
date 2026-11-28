@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { encodeRustdeskName, decodeRustdeskName } = require('../src/rustdesk-name');
+const { encodeRustdeskName, decodeRustdeskName } = require('../src/core/rustdesk-name');
 
 const API = `https://remote.example.com/c/${'ab'.repeat(32)}`;
 

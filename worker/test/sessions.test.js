@@ -1,0 +1,149 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createSessionCore } = require('../src/core/sessions');
+
+const MIN = 60 * 1000;
+const SYSINFO = { hostname: 'TEST-PC', id: '123456789', os: 'windows / Windows 11 Pro', username: 'jane', cpu: 'x' };
+
+function setup(kept = []) {
+  let t = 10_000_000;
+  const saved = [];
+  const logs = [];
+  const core = createSessionCore({
+    now: () => t,
+    kept,
+    onKeptChange: (list) => saved.push(list),
+    onLog: (line) => logs.push(line),
+  });
+  return { core, saved, logs, advance: (ms) => { t += ms; }, now: () => t };
+}
+
+test('report attaches id/hostname/username/os from sysinfo body', () => {
+  const { core } = setup();
+  const s = core.create('once');
+  assert.equal(core.report(s.token, 'sysinfo', SYSINFO), true);
+  const got = core.get(s.token);
+  assert.equal(got.rustdeskId, '123456789');
+  assert.equal(got.hostname, 'TEST-PC');
+  assert.equal(got.username, 'jane');
+  assert.equal(got.os, 'windows / Windows 11 Pro');
+  assert.equal(got.cpu, undefined);
+});
+
+test('heartbeat updates lastSeen', () => {
+  const { core, advance, now } = setup();
+  const s = core.create('once');
+  core.report(s.token, 'heartbeat', { id: '1' });
+  advance(15000);
+  core.report(s.token, 'heartbeat', { id: '1' });
+  assert.equal(core.get(s.token).lastSeen, now());
+});
+
+test('report on unknown token returns false and creates nothing', () => {
+  const { core } = setup();
+  assert.equal(core.report('f'.repeat(64), 'sysinfo', SYSINFO), false);
+  assert.equal(core.list().length, 0);
+});
+
+test('once session accepts reports 20 min after creation and rejects after 2 h', () => {
+  const { core, advance } = setup();
+  const s = core.create('once');
+  advance(20 * MIN);
+  assert.equal(core.report(s.token, 'sysinfo', SYSINFO), true);
+  advance(100 * MIN + 1);
+  assert.equal(core.report(s.token, 'heartbeat', {}), false);
+  assert.equal(core.get(s.token), undefined);
+});
+
+test('a new once session is asking for help until it expires', () => {
+  const { core } = setup();
+  const s = core.create('once');
+  assert.deepEqual(core.list({ askingOnly: true }).map((x) => x.token), [s.token]);
+});
+
+test('keep session is handed to onKeptChange and restored from kept', () => {
+  const first = setup();
+  const s = first.core.create('keep');
+  first.core.report(s.token, 'sysinfo', SYSINFO);
+  const latest = first.saved.at(-1);
+  assert.equal(latest.length, 1);
+  assert.equal(latest[0].hostname, 'TEST-PC');
+  const second = setup(latest);
+  assert.equal(second.core.get(s.token).hostname, 'TEST-PC');
+  assert.equal(second.core.report(s.token, 'heartbeat', { id: '1' }), true);
+});
+
+test('kept client is not asking until ask() is called', () => {
+  const { core } = setup();
+  const s = core.create('keep');
+  core.report(s.token, 'sysinfo', SYSINFO);
+  assert.equal(core.list({ askingOnly: true }).length, 1, 'just downloaded: asking');
+  const later = setup(core.list().filter((x) => x.mode === 'keep').map((x) => ({ ...x, askingUntil: 0 })));
+  assert.equal(later.core.list({ askingOnly: true }).length, 0);
+  assert.equal(later.core.ask(s.token), true);
+  assert.deepEqual(later.core.list({ askingOnly: true }).map((x) => x.token), [s.token]);
+});
+
+test('asking expires after 2 h', () => {
+  const { core, advance } = setup();
+  const s = core.create('keep');
+  core.ask(s.token);
+  advance(120 * MIN + 1);
+  assert.equal(core.list({ askingOnly: true }).length, 0);
+  assert.ok(core.get(s.token), 'kept client itself remains');
+});
+
+test('ask on a once or unknown token returns false', () => {
+  const { core } = setup();
+  const once = core.create('once');
+  assert.equal(core.ask(once.token), false);
+  assert.equal(core.ask('a'.repeat(64)), false);
+});
+
+test('remove deletes a kept client and reports the new list', () => {
+  const { core, saved } = setup();
+  const s = core.create('keep');
+  assert.equal(core.remove(s.token), true);
+  assert.equal(saved.at(-1).length, 0);
+  assert.equal(core.remove(s.token), false);
+});
+
+test('log lines carry token8 only', () => {
+  const { core, logs } = setup();
+  const s = core.create('once');
+  core.report(s.token, 'sysinfo', SYSINFO);
+  core.report(s.token, 'heartbeat', {});
+  assert.deepEqual(logs.map((l) => l.event), ['created', 'first-report']);
+  assert.equal(logs[0].token8, s.token.slice(0, 8));
+  assert.equal(logs[1].hostname, 'TEST-PC');
+  assert.ok(!JSON.stringify(logs).includes(s.token));
+});
+
+test('list returns copies, most recently seen first', () => {
+  const { core, advance } = setup();
+  const a = core.create('once');
+  const b = core.create('keep');
+  core.report(a.token, 'heartbeat', {});
+  advance(1000);
+  core.report(b.token, 'heartbeat', {});
+  const list = core.list();
+  assert.deepEqual(list.map((x) => x.token), [b.token, a.token]);
+  list[0].hostname = 'tampered';
+  assert.notEqual(core.get(b.token).hostname, 'tampered');
+});
+
+test('long and non-string fields are capped or ignored', () => {
+  const { core } = setup();
+  const s = core.create('once');
+  core.report(s.token, 'sysinfo', { id: 123, hostname: 'x'.repeat(500), username: { a: 1 } });
+  const got = core.get(s.token);
+  assert.equal(got.rustdeskId, undefined);
+  assert.equal(got.hostname.length, 128);
+  assert.equal(got.username, undefined);
+});
+
+test('ignores malformed kept entries', () => {
+  const { core } = setup([null, { token: 5 }, { token: 'a'.repeat(64), mode: 'once' }]);
+  assert.equal(core.list().length, 0);
+});
