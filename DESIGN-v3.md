@@ -48,3 +48,11 @@ became a one-off doorway to plain RustDesk. Owner: it must be **a VantagePoint p
 - [ ] Owner laptop test: install VP Remote, Connect/Accept, Done, repeat visit.
 - [ ] Next: VP icon/logo in the app; Windows SmartScreen shows "unknown publisher" until signed;
       own rendezvous server; signing decision.
+
+## BENCHED (29 Nov 2026)
+Owner: "bench this for later" - a sole trader will not pay to sign a free tool.
+- State: code, server (remote.vpnetworks.co.uk still deployed) and app fork are kept; nothing on vpnetworks.co.uk
+  points to it (removed, main site commit 8425abf).
+- Blocker: unsigned app removed by Defender (Trojan:Win32/Wacatac.H!ml). Control needs a signed installed app.
+- Not tried: Microsoft false-positive report (free; pack in C:\Users\webju\VP-Remote-for-Microsoft).
+- Meanwhile: Quick Assist for clients.
