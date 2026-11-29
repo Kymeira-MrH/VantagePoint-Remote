@@ -40,6 +40,11 @@ became a one-off doorway to plain RustDesk. Owner: it must be **a VantagePoint p
       APP_NAME settings; live site serves `VP-Remote--….exe`.
 - [x] Live end-to-end on ByteMe with the real app: first visit, installed-style reporting, Done, returning
       client (no download, asking with ID). 7/7.
+- [x] Fix (29 Nov): a known PC counts as ready only while VP Remote is reporting (<45 s); otherwise the same
+      entry gets the download again; admin shows "not running" instead of "installed" (commit 1533f2f).
+- [ ] BLOCKER (29 Nov): Defender removes the unsigned VP Remote at launch: `Trojan:Win32/Wacatac.H!ml`
+      (cloud machine-learning verdict on a new unsigned internet file; a disk scan of the same file is clean).
+      Reproduced on the desktop. Way out: false-positive submission to Microsoft (free) and/or code signing.
 - [ ] Owner laptop test: install VP Remote, Connect/Accept, Done, repeat visit.
 - [ ] Next: VP icon/logo in the app; Windows SmartScreen shows "unknown publisher" until signed;
       own rendezvous server; signing decision.
