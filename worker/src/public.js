@@ -77,6 +77,9 @@ function clientIp(request) {
   return request.headers.get('cf-connecting-ip') || 'unknown';
 }
 
+const RUNNING_MS = 45000; // the app reports about every 15 s
+const isRunning = (s) => typeof s.lastSeen === 'number' && Date.now() - s.lastSeen < RUNNING_MS;
+
 async function postCode(request, { settings, hub }, cors) {
   const ip = clientIp(request);
   if (hub.limiter.isBlocked(ip)) return json(429, { error: MSG.tooMany }, cors);
@@ -87,17 +90,18 @@ async function postCode(request, { settings, hub }, cors) {
     return json(400, { error: MSG.badCode }, cors);
   }
   const token = (v) => (typeof v === 'string' && TOKEN_RE.test(v) ? v : null);
-  const keepToken = token(body.keepToken);
-  const kept = keepToken ? hub.sessions.get(keepToken) : undefined;
-  if (kept && kept.mode === 'keep' && hub.sessions.ask(keepToken)) return json(200, { open: true, keepToken }, cors);
-  // Browser only remembers the previous visit: if that PC is known (has a RustDesk ID), it is an installed client.
-  const lastToken = token(body.lastToken);
-  const prev = lastToken ? hub.sessions.get(lastToken) : undefined;
-  if (prev && prev.mode === 'keep' && prev.rustdeskId && hub.sessions.ask(lastToken)) {
-    return json(200, { open: true, keepToken: lastToken }, cors);
+  // Known PC = kept entry with a RustDesk ID. "All done, nothing to download" only while its app is
+  // actually running (reported recently); otherwise hand out the app again for the SAME entry.
+  for (const t of [token(body.keepToken), token(body.lastToken)]) {
+    const s = t ? hub.sessions.get(t) : undefined;
+    if (!s || s.mode !== 'keep' || !hub.sessions.ask(t)) continue;
+    if (s.rustdeskId && isRunning(s)) return json(200, { open: true, keepToken: t }, cors);
+    if (s.rustdeskId || t === token(body.keepToken)) {
+      return json(200, { download: `${PREFIX}/download/${t}`, keepToken: t, lastToken: t }, cors);
+    }
   }
-  // A RustDesk already open on their PC still reports to their previous session: flag that one too.
-  if (lastToken) hub.sessions.ask(lastToken);
+  // A use-once app still open on their PC reports to their previous session: flag that one too.
+  if (token(body.lastToken)) hub.sessions.ask(token(body.lastToken));
   const session = hub.sessions.create(body.mode);
   const download = `${PREFIX}/download/${session.token}`;
   return json(200, body.mode === 'keep'

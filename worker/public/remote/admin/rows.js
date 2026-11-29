@@ -2,13 +2,13 @@
 (function (root) {
   'use strict';
   const ONLINE_MS = 45000; // RustDesk checks in about every 15 s
-  const ORDER = { online: 0, installed: 1, waiting: 2, closed: 3 };
+  const ORDER = { online: 0, waiting: 1, closed: 2 };
 
-  // Installed (kept) RustDesk no longer reports to the page but runs all the time on the client's PC.
+  // VP Remote reports by itself whenever it runs: no recent report means it is not running.
   function stateOf(s, now) {
     if (!s.lastSeen) return 'waiting';
     if (now - s.lastSeen < ONLINE_MS) return 'online';
-    return s.mode === 'keep' ? 'installed' : 'closed';
+    return 'closed';
   }
 
   /** @returns {Array<object>} one row per RustDesk ID (sessions without an ID stay separate) */

@@ -67,6 +67,7 @@ test('keep mode returns the keep token with the download', async () => {
 test('returning kept client with a valid code: no download, asking for help', async () => {
   const { hub, postJson } = setup();
   const kept = hub.sessions.create('keep');
+  hub.sessions.report(kept.token, 'heartbeat', { id: '452258284' }); // its app is running
   const res = await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', keepToken: kept.token });
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { open: true, keepToken: kept.token });
@@ -301,4 +302,30 @@ test('unknown ID reporting at root creates nothing', async () => {
   const { hub, postJson } = setup();
   await postJson('/api/sysinfo', { id: '777777777', hostname: 'STRANGER' });
   assert.equal(hub.sessions.list().length, 0);
+});
+
+// Owner laptop test 29 Nov: the laptop's old ID was on file but nothing was running on it, so the box
+// said "all done" and Connect failed ("offline or does not exist"). Known is not the same as running.
+test('known PC whose app is not running gets a download (same entry), not "all done"', async () => {
+  const { hub, postJson } = setup();
+  let t = Date.now() - 10 * 60 * 1000;
+  hub.sessions = createSessionCore({ now: () => t });
+  const prev = hub.sessions.create('keep');
+  hub.sessions.report(prev.token, 'sysinfo', { id: '452258284', hostname: 'svetlana-lp' });
+  t = Date.now();
+  for (const key of ['keepToken', 'lastToken']) {
+    const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', [key]: prev.token })).json();
+    assert.equal(body.open, undefined, key);
+    assert.equal(body.download, `/api/remote/download/${prev.token}`, key);
+    assert.equal(body.keepToken, prev.token, key);
+  }
+  assert.equal(hub.sessions.list().length, 1, 'no new entry created');
+});
+
+test('known PC whose app reported in the last minute: no download', async () => {
+  const { hub, postJson } = setup();
+  const prev = hub.sessions.create('keep');
+  hub.sessions.report(prev.token, 'heartbeat', { id: '452258284' });
+  const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', keepToken: prev.token })).json();
+  assert.deepEqual(body, { open: true, keepToken: prev.token });
 });

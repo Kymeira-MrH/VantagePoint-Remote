@@ -32,10 +32,12 @@ test('sessions not yet reported are kept as "waiting" rows, online first', () =>
   assert.deepEqual(rows.map((r) => [r.token, r.state]), [['o', 'online'], ['w', 'waiting'], ['s', 'closed']]);
 });
 
-test('a kept (installed) client that stopped reporting is "installed", not "closed", and sorts before closed', () => {
+// VP Remote reports by itself whenever it runs, so a kept client that stopped reporting is NOT ready:
+// showing it as "installed, click Connect" sent the engineer to an offline PC (29 Nov laptop test).
+test('a kept client that stopped reporting is "closed" (not running), never "installed"', () => {
   const rows = groupAsking([
     { token: 'k', mode: 'keep', rustdeskId: '1', lastSeen: NOW - 600_000 },
     { token: 's', mode: 'once', rustdeskId: '2', lastSeen: NOW - 600_000 },
   ], NOW);
-  assert.deepEqual(rows.map((r) => [r.token, r.state]), [['k', 'installed'], ['s', 'closed']]);
+  assert.deepEqual(rows.map((r) => [r.token, r.state]), [['k', 'closed'], ['s', 'closed']]);
 });

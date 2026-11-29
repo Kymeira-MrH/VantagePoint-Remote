@@ -82,9 +82,8 @@
 
   function stateText(s) {
     if (s.state === 'online') return ['Online · ready to connect', 'live'];
-    if (s.state === 'installed') return ['Asking for help · RustDesk installed on their PC: click Connect, they click Accept', 'live'];
-    if (s.state === 'waiting') return ['Waiting for RustDesk to open on their PC…', 'stale'];
-    return [`RustDesk is closed on their PC (${ago(s.lastSeen)}) · ask them to open it`, 'stale'];
+    if (s.state === 'waiting') return ['Waiting for VP Remote to start on their PC…', 'stale'];
+    return [`VP Remote is not running on their PC (last seen ${ago(s.lastSeen)}) · wait for the green Online before Connect`, 'stale'];
   }
 
   function showConnectHelp(s) {
@@ -133,7 +132,7 @@
     main.append(title, detail, el('div', `detail ${cls}`, text));
     const actions = el('div', 'row-actions');
     if (!kept && s.rustdeskId) {
-      const a = el('a', `btn${s.online || s.state === 'installed' ? ' btn-accent' : ''}`, 'Connect');
+      const a = el('a', `btn${s.online ? ' btn-accent' : ''}`, 'Connect');
       a.href = `rustdesk://connection/new/${encodeURIComponent(s.rustdeskId)}`;
       a.addEventListener('click', () => showConnectHelp(s));
       actions.append(a);
