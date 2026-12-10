@@ -191,7 +191,8 @@
     }
 
     function render(...body) {
-      ui.panel.replaceChildren(...header(), ...body, trust());
+      // Optional parts are passed as null; replaceChildren would print them as the text "null".
+      ui.panel.replaceChildren(...header(), ...body.filter((n) => n != null), trust());
     }
 
     const name = () => (status ? status.engineer.name : 'your engineer');
