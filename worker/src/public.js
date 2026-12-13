@@ -148,8 +148,13 @@ async function download(token, { settings, hub, getExe }) {
 async function report(request, hub, token, kind) {
   if (kind === 'sysinfo_ver') return new Response(getSysinfoVer(), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   if (kind === 'audit/conn') return json(200, {}); // RustDesk connection events: acknowledged
-  if (!hub.sessions.get(token)) return json(200, {}); // unknown/expired: answer without reading anything
   const body = await readJson(request).catch(() => ({}));
+  // A forgotten or expired entry: the app keeps reporting to its old address, so match it to a
+  // saved PC by RustDesk ID instead (an unknown ID changes nothing).
+  if (!hub.sessions.get(token)) {
+    hub.sessions.reportById(typeof body.id === 'string' ? body.id : String(body.id || ''), kind, body);
+    return json(200, {});
+  }
   hub.sessions.report(token, kind, body);
   return json(200, {});
 }

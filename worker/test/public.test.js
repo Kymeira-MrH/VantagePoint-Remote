@@ -179,13 +179,15 @@ test('an undeclared oversize body is cut off at the limit', async () => {
   assert.ok(sent < 1_000_000, `read ${sent} bytes`);
 });
 
-test('reports for unknown tokens are answered without reading the body', async () => {
-  const { call } = setup();
-  let read = false;
-  const body = new ReadableStream({ pull(c) { read = true; c.enqueue(new TextEncoder().encode('{}')); c.close(); } }, { highWaterMark: 0 });
-  const res = await call('/r/Qbc_-0123456789xyzABCD/api/heartbeat', { method: 'POST', body, duplex: 'half' });
+test('a report to a forgotten entry counts for the saved PC with the same RustDesk ID', async () => {
+  const { hub, call } = setup();
+  const saved = hub.sessions.addKnown('452258284', "Svetlana's laptop");
+  const post = (path, body) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await post('/r/Qbc_-0123456789xyzABCD/api/heartbeat', { id: '452258284' });
   assert.equal(res.status, 200);
-  assert.equal(read, false);
+  assert.ok(hub.sessions.get(saved.token).lastSeen > 0, 'saved PC is now seen');
+  await post('/r/Qbc_-0123456789xyzABCD/api/heartbeat', { id: '999999999' });
+  assert.equal(hub.sessions.list().length, 1, 'an unknown ID creates nothing');
 });
 
 test('a failed download shows a readable page, not raw JSON', async () => {
