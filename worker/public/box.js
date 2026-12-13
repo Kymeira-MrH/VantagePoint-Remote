@@ -219,9 +219,8 @@
       const form = h('form', { novalidate: true }, h('label', { class: 'lbl', for: 'vpr-code', text: 'Session code' }), input);
       form.style.display = 'grid';
       form.style.gap = '14px';
-      // A PC we already know skips the choice: it is set up for next time.
-      const choice = keep.get() ? null : modeChoice();
-      if (choice) form.append(choice);
+      // Always asked: a PC we already know is recognised by the server whatever they pick.
+      form.append(modeChoice());
       form.append(go, msg);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
