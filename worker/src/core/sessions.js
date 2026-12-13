@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
+const { REF_RE } = require('./codes.js');
 
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 const MAX_FIELD = 128;
@@ -170,6 +171,17 @@ function createSessionCore({
     return true;
   }
 
+  /** Say who this PC belongs to (e.g. a VP Admin client id); null clears it. */
+  function setRef(token, ref) {
+    expireOld();
+    const s = sessions.get(token);
+    if (!s || (ref !== null && !REF_RE.test(String(ref)))) return false;
+    const updated = Object.freeze({ ...s, clientRef: ref });
+    put(updated);
+    saveAll();
+    return true;
+  }
+
   function list({ askingOnly = false } = {}) {
     expireOld();
     const t = now();
@@ -191,7 +203,7 @@ function createSessionCore({
     return true;
   }
 
-  return { create, get, report, reportById, ask, done, identify, list, remove };
+  return { create, get, report, reportById, ask, done, identify, setRef, list, remove };
 }
 
 module.exports = { createSessionCore, TOKEN_RE };

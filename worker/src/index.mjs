@@ -3,7 +3,7 @@
 //   /remote/admin/login, /logout  sign in / sign out (password mode)
 //   /api/remote/*    public: website box, downloads, RustDesk reports -> the hub
 //   everything else  static assets (box.js, box-demo.html)
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import settingsMod from './settings.js';
 import publicMod from './public.js';
 import adminMod from './admin.js';
@@ -18,7 +18,7 @@ import passwordMod from './password-auth.js';
 
 const { readSettings } = settingsMod;
 const { handlePublic } = publicMod;
-const { handleAdmin } = adminMod;
+const { handleAdmin, publicView } = adminMod;
 const { verifyAccessJwt, createKeyFetcher } = accessMod;
 
 const LOG_LIMIT = 500;
@@ -131,6 +131,22 @@ export class RemoteHub extends DurableObject {
     return this.rustdesk.getExe();
   }
 
+  // Called only through AdminApi (VP Admin's service binding), never from the internet.
+  remoteNewCode(ref) { return this.hub.codes.issue(ref ?? null); }
+
+  remoteSessions() {
+    return {
+      asking: this.hub.sessions.list({ askingOnly: true }).map(publicView),
+      kept: this.hub.sessions.list().filter((s) => s.mode === 'keep').map(publicView),
+    };
+  }
+
+  remoteDone(token) { return this.hub.sessions.done(String(token)); }
+
+  remoteRemove(token) { return this.hub.sessions.remove(String(token)); }
+
+  remoteSetRef(token, ref) { return this.hub.sessions.setRef(String(token), ref ?? null); }
+
   async fetch(request) {
     const { pathname } = new URL(request.url);
     if (pathname === '/remote/admin/login' && request.method === 'POST') {
@@ -148,4 +164,22 @@ export class RemoteHub extends DurableObject {
     }
     return handlePublic(request, { settings: this.settings, hub: this.hub, getExe: () => this.getExe() });
   }
+}
+
+/**
+ * The engineer's admin app (VP Admin) reaches VP Remote through a Cloudflare service binding to this
+ * entrypoint. Only Workers in the same Cloudflare account can bind to it; it has no public URL.
+ */
+export class AdminApi extends WorkerEntrypoint {
+  #hub() { return this.env.HUB.get(this.env.HUB.idFromName('main')); }
+
+  newCode(ref) { return this.#hub().remoteNewCode(ref ?? null); }
+
+  sessions() { return this.#hub().remoteSessions(); }
+
+  done(token) { return this.#hub().remoteDone(token); }
+
+  remove(token) { return this.#hub().remoteRemove(token); }
+
+  setRef(token, ref) { return this.#hub().remoteSetRef(token, ref); }
 }

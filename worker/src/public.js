@@ -85,16 +85,20 @@ async function postCode(request, { settings, hub }, cors) {
   if (hub.limiter.isBlocked(ip)) return json(429, { error: MSG.tooMany }, cors);
   const body = await readJson(request);
   if (body.mode !== 'once' && body.mode !== 'keep') return json(400, { error: MSG.badMode }, cors);
-  if (!hub.codes.redeem(body.code).ok) {
+  const redeemed = hub.codes.redeem(body.code);
+  if (!redeemed.ok) {
     hub.limiter.fail(ip);
     return json(400, { error: MSG.badCode }, cors);
   }
+  // A code made for a client files this PC under that client.
+  const tag = (t) => { if (redeemed.ref) hub.sessions.setRef(t, redeemed.ref); };
   const token = (v) => (typeof v === 'string' && TOKEN_RE.test(v) ? v : null);
   // Known PC = kept entry with a RustDesk ID. "All done, nothing to download" only while its app is
   // actually running (reported recently); otherwise hand out the app again for the SAME entry.
   for (const t of [token(body.keepToken), token(body.lastToken)]) {
     const s = t ? hub.sessions.get(t) : undefined;
     if (!s || s.mode !== 'keep' || !hub.sessions.ask(t)) continue;
+    tag(t);
     if (s.rustdeskId && isRunning(s)) return json(200, { open: true, keepToken: t }, cors);
     if (s.rustdeskId || t === token(body.keepToken)) {
       return json(200, { download: `${PREFIX}/download/${t}`, keepToken: t, lastToken: t }, cors);
@@ -103,6 +107,7 @@ async function postCode(request, { settings, hub }, cors) {
   // A use-once app still open on their PC reports to their previous session: flag that one too.
   if (token(body.lastToken)) hub.sessions.ask(token(body.lastToken));
   const session = hub.sessions.create(body.mode);
+  tag(session.token);
   const download = `${PREFIX}/download/${session.token}`;
   return json(200, body.mode === 'keep'
     ? { download, keepToken: session.token, lastToken: session.token }

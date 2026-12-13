@@ -329,3 +329,23 @@ test('known PC whose app reported in the last minute: no download', async () => 
   const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', keepToken: prev.token })).json();
   assert.deepEqual(body, { open: true, keepToken: prev.token });
 });
+
+test('a code made for a client files the new PC under that client', async () => {
+  const { hub, postJson } = setup();
+  const body = await (await postJson('/api/remote/code', { code: hub.codes.issue('client-1').code, mode: 'keep' })).json();
+  assert.equal(hub.sessions.get(body.keepToken).clientRef, 'client-1');
+});
+
+test('a returning kept PC is filed under the client the new code was made for', async () => {
+  const { hub, postJson } = setup();
+  const kept = hub.sessions.create('keep');
+  hub.sessions.report(kept.token, 'heartbeat', { id: '452258284' });
+  await postJson('/api/remote/code', { code: hub.codes.issue('client-2').code, mode: 'keep', keepToken: kept.token });
+  assert.equal(hub.sessions.get(kept.token).clientRef, 'client-2');
+});
+
+test('a plain code leaves the PC unfiled', async () => {
+  const { hub, postJson } = setup();
+  const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'once' })).json();
+  assert.equal(hub.sessions.get(body.lastToken).clientRef, undefined);
+});

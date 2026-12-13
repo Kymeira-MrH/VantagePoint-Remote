@@ -224,3 +224,15 @@ test('reportById updates every session of a known PC and ignores unknown IDs', (
   assert.equal(core.reportById('999999999', 'heartbeat', { id: '999999999' }), 0);
   assert.equal(core.list().length, 1, 'unknown PC does not create an entry');
 });
+
+test('setRef files a PC under a client, survives a restart, and refuses junk', () => {
+  let saved = [];
+  const a = createSessionCore({ onSave: (l) => { saved = l; } });
+  const s = a.create('keep');
+  assert.equal(a.setRef(s.token, 'abc-1'), true);
+  assert.equal(a.setRef(s.token, 'no spaces!'), false);
+  assert.equal(a.setRef('missing', 'abc'), false);
+  assert.equal(createSessionCore({ saved }).get(s.token).clientRef, 'abc-1');
+  assert.equal(a.setRef(s.token, null), true);
+  assert.equal(a.get(s.token).clientRef, null);
+});

@@ -83,3 +83,13 @@ test('restored codes ignore junk and expired entries', () => {
   assert.deepEqual(b.redeem('123456'), { ok: false });
   assert.deepEqual(b.redeem('654321'), { ok: true });
 });
+
+test('a code made for a client gives that client back when redeemed, and survives a restart', () => {
+  let saved = [];
+  const a = createCodeStore({ onChange: (e) => { saved = e; } });
+  const { code, ref } = a.issue('client-123');
+  assert.equal(ref, 'client-123');
+  const b = createCodeStore({ initial: saved });
+  assert.deepEqual(b.redeem(code), { ok: true, ref: 'client-123' });
+  assert.throws(() => a.issue('bad ref!'), /Bad ref/);
+});

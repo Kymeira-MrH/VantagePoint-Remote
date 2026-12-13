@@ -34,7 +34,7 @@ function sameOrigin(request) {
 function publicView(s) {
   return {
     token: s.token, mode: s.mode, rustdeskId: s.rustdeskId, hostname: s.hostname, username: s.username,
-    os: s.os, lastSeen: s.lastSeen, createdAt: s.createdAt, askingUntil: s.askingUntil,
+    os: s.os, lastSeen: s.lastSeen, createdAt: s.createdAt, askingUntil: s.askingUntil, clientRef: s.clientRef ?? null,
   };
 }
 
@@ -83,4 +83,4 @@ async function handleAdmin(request, deps) {
   }
 }
 
-module.exports = { handleAdmin, PREFIX };
+module.exports = { handleAdmin, publicView, PREFIX };
