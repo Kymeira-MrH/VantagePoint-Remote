@@ -236,3 +236,28 @@ test('setRef files a PC under a client, survives a restart, and refuses junk', (
   assert.equal(a.setRef(s.token, null), true);
   assert.equal(a.get(s.token).clientRef, null);
 });
+
+test('setLabel names a PC, survives a restart, trims, clears and refuses junk', () => {
+  let saved = [];
+  const a = createSessionCore({ onSave: (l) => { saved = l; } });
+  const s = a.create('keep');
+  assert.equal(a.setLabel(s.token, "  Svetlana's laptop  "), true);
+  assert.equal(createSessionCore({ saved }).get(s.token).label, "Svetlana's laptop");
+  assert.equal(a.setLabel(s.token, 'x'.repeat(61)), false);
+  assert.equal(a.setLabel(s.token, 'bad\u0007name'), false);
+  assert.equal(a.setLabel('missing', 'abc'), false);
+  assert.equal(a.setLabel(s.token, ''), true);
+  assert.equal(a.get(s.token).label, null);
+});
+
+test('addKnown puts a PC back by its RustDesk ID and name; its installed app then reports to it', () => {
+  const a = createSessionCore();
+  const s = a.addKnown('452258284', "Svetlana's laptop");
+  assert.equal(s.mode, 'keep');
+  assert.equal(a.get(s.token).rustdeskId, '452258284');
+  assert.equal(a.get(s.token).label, "Svetlana's laptop");
+  assert.equal(a.reportById('452258284', 'heartbeat', { hostname: 'svetlana-lp' }), 1);
+  assert.equal(a.addKnown('12', 'x'), null, 'not a RustDesk ID');
+  assert.equal(a.addKnown('452258284', 'again').token, s.token, 'same ID: same entry, renamed');
+  assert.equal(a.get(s.token).label, 'again');
+});

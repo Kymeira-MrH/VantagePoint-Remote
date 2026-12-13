@@ -34,7 +34,7 @@ function sameOrigin(request) {
 function publicView(s) {
   return {
     token: s.token, mode: s.mode, rustdeskId: s.rustdeskId, hostname: s.hostname, username: s.username,
-    os: s.os, lastSeen: s.lastSeen, createdAt: s.createdAt, askingUntil: s.askingUntil, clientRef: s.clientRef ?? null,
+    os: s.os, lastSeen: s.lastSeen, createdAt: s.createdAt, askingUntil: s.askingUntil, clientRef: s.clientRef ?? null, label: s.label ?? null,
   };
 }
 

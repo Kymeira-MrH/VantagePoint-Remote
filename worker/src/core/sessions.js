@@ -22,6 +22,8 @@ function pickReported(body) {
   return out;
 }
 
+const LABEL_MAX = 60;
+
 function restoreSaved(list, t) {
   if (!Array.isArray(list)) return [];
   return list
@@ -182,6 +184,29 @@ function createSessionCore({
     return true;
   }
 
+  /** The engineer puts a PC back by its RustDesk ID (its installed app then reports to this entry). */
+  function addKnown(rustdeskId, label) {
+    const id = String(rustdeskId ?? '').replace(/\D/g, '');
+    if (!/^\d{9,10}$/.test(id)) return null;
+    expireOld();
+    const existing = [...sessions.values()].find((s) => s.mode === 'keep' && s.rustdeskId === id);
+    const s = existing ?? create('keep');
+    if (!existing) put(Object.freeze({ ...sessions.get(s.token), rustdeskId: id }));
+    if (!setLabel(s.token, label)) saveAll();
+    return sessions.get(s.token);
+  }
+
+  /** Give a PC a name the engineer recognises (e.g. "Svetlana's laptop"); '' or null clears it. */
+  function setLabel(token, label) {
+    expireOld();
+    const s = sessions.get(token);
+    const text = label == null ? '' : String(label).trim();
+    if (!s || text.length > LABEL_MAX || /[\u0000-\u001f\u007f]/.test(text)) return false;
+    put(Object.freeze({ ...s, label: text || null }));
+    saveAll();
+    return true;
+  }
+
   function list({ askingOnly = false } = {}) {
     expireOld();
     const t = now();
@@ -203,7 +228,7 @@ function createSessionCore({
     return true;
   }
 
-  return { create, get, report, reportById, ask, done, identify, setRef, list, remove };
+  return { create, get, report, reportById, ask, done, identify, setRef, setLabel, addKnown, list, remove };
 }
 
 module.exports = { createSessionCore, TOKEN_RE };

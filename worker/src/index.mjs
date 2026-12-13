@@ -146,6 +146,8 @@ export class RemoteHub extends DurableObject {
   remoteRemove(token) { return this.hub.sessions.remove(String(token)); }
 
   remoteSetRef(token, ref) { return this.hub.sessions.setRef(String(token), ref ?? null); }
+  remoteAddPc(rustdeskId, label) { const s = this.hub.sessions.addKnown(rustdeskId, label ?? null); return s ? publicView(s) : null; }
+  remoteSetLabel(token, label) { return this.hub.sessions.setLabel(String(token), label ?? null); }
 
   async fetch(request) {
     const { pathname } = new URL(request.url);
@@ -182,4 +184,6 @@ export class AdminApi extends WorkerEntrypoint {
   remove(token) { return this.#hub().remoteRemove(token); }
 
   setRef(token, ref) { return this.#hub().remoteSetRef(token, ref); }
+  setLabel(token, label) { return this.#hub().remoteSetLabel(token, label); }
+  addPc(rustdeskId, label) { return this.#hub().remoteAddPc(rustdeskId, label); }
 }
