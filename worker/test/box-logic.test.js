@@ -60,6 +60,7 @@ test('outcome maps API answers to box states', () => {
   assert.deepEqual(outcome(200, { download: '/d', keepToken: 'k', lastToken: 'k' }), { state: 'download', download: '/d', keepToken: 'k', lastToken: 'k' });
   assert.deepEqual(outcome(200, { download: '/d', lastToken: 'l' }), { state: 'download', download: '/d', keepToken: null, lastToken: 'l' });
   assert.deepEqual(outcome(200, { open: true, keepToken: 'k' }), { state: 'open', keepToken: 'k' });
+  assert.deepEqual(outcome(200, { start: true, download: '/d', keepToken: 'k', lastToken: 'k' }), { state: 'start', download: '/d', keepToken: 'k', lastToken: 'k' });
   assert.deepEqual(outcome(400, { error: 'Code not valid.' }), { state: 'error', message: 'Code not valid.' });
   assert.deepEqual(outcome(500, {}), { state: 'error', message: 'Something went wrong. Please ring your engineer.' });
 });

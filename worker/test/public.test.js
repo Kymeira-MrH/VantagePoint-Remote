@@ -306,7 +306,7 @@ test('unknown ID reporting at root creates nothing', async () => {
 
 // Owner laptop test 29 Nov: the laptop's old ID was on file but nothing was running on it, so the box
 // said "all done" and Connect failed ("offline or does not exist"). Known is not the same as running.
-test('known PC whose app is not running gets a download (same entry), not "all done"', async () => {
+test('known PC whose app is not running: told to start it, with a download as a fallback (same entry)', async () => {
   const { hub, postJson } = setup();
   let t = Date.now() - 10 * 60 * 1000;
   hub.sessions = createSessionCore({ now: () => t });
@@ -316,6 +316,7 @@ test('known PC whose app is not running gets a download (same entry), not "all d
   for (const key of ['keepToken', 'lastToken']) {
     const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', [key]: prev.token })).json();
     assert.equal(body.open, undefined, key);
+    assert.equal(body.start, true, key);
     assert.equal(body.download, `/api/remote/download/${prev.token}`, key);
     assert.equal(body.keepToken, prev.token, key);
   }
@@ -348,4 +349,12 @@ test('a plain code leaves the PC unfiled', async () => {
   const { hub, postJson } = setup();
   const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'once' })).json();
   assert.equal(hub.sessions.get(body.lastToken).clientRef, undefined);
+});
+
+test('a PC known but never seen with an ID still just gets a download (no "start it")', async () => {
+  const { hub, postJson } = setup();
+  const prev = hub.sessions.create('keep');
+  const body = await (await postJson('/api/remote/code', { code: hub.codes.issue().code, mode: 'keep', keepToken: prev.token })).json();
+  assert.equal(body.start, undefined);
+  assert.equal(body.download, `/api/remote/download/${prev.token}`);
 });

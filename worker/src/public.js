@@ -94,13 +94,15 @@ async function postCode(request, { settings, hub }, cors) {
   const tag = (t) => { if (redeemed.ref) hub.sessions.setRef(t, redeemed.ref); };
   const token = (v) => (typeof v === 'string' && TOKEN_RE.test(v) ? v : null);
   // Known PC = kept entry with a RustDesk ID. "All done, nothing to download" only while its app is
-  // actually running (reported recently); otherwise hand out the app again for the SAME entry.
+  // actually running (reported recently). Installed but not running: ask them to start it from the
+  // Start menu, with the app again (SAME entry) only as a fallback.
   for (const t of [token(body.keepToken), token(body.lastToken)]) {
     const s = t ? hub.sessions.get(t) : undefined;
     if (!s || s.mode !== 'keep' || !hub.sessions.ask(t)) continue;
     tag(t);
     if (s.rustdeskId && isRunning(s)) return json(200, { open: true, keepToken: t }, cors);
-    if (s.rustdeskId || t === token(body.keepToken)) {
+    if (s.rustdeskId) return json(200, { start: true, download: `${PREFIX}/download/${t}`, keepToken: t, lastToken: t }, cors);
+    if (t === token(body.keepToken)) {
       return json(200, { download: `${PREFIX}/download/${t}`, keepToken: t, lastToken: t }, cors);
     }
   }

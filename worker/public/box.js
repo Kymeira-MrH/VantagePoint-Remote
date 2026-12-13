@@ -50,6 +50,7 @@
 
   function outcome(status, body) {
     if (status === 200 && body && body.open) return { state: 'open', keepToken: body.keepToken };
+    if (status === 200 && body && body.start && body.download) return { state: 'start', download: body.download, keepToken: body.keepToken || null, lastToken: body.lastToken || null };
     if (status === 200 && body && body.download) return { state: 'download', download: body.download, keepToken: body.keepToken || null, lastToken: body.lastToken || null };
     const message = body && typeof body.error === 'string' ? body.error : GENERIC_ERROR;
     return { state: 'error', message };
@@ -84,7 +85,13 @@
   .st { font-size: 14px; color: var(--dim); }
   .x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--dim); font-size: 24px; cursor: pointer; line-height: 1; }
   .x:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
-  label.lbl { font-size: 14px; color: var(--dim); }
+  label.lbl, legend.lbl { font-size: 14px; color: var(--dim); }
+  .modes { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .modes legend { padding: 0; margin-bottom: 6px; }
+  .opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; }
+  .opt input { margin-top: 4px; accent-color: var(--accent); }
+  .opt span { display: grid; gap: 2px; }
+  .opt:has(input:checked) { border-color: var(--accent); }
   input.code { background: transparent; border: 0; border-bottom: 1px solid var(--line); font: 500 30px/1 var(--mono); letter-spacing: .3em; padding: 8px 0; width: 100%; color: var(--ink); border-radius: 0; }
   input.code:focus { outline: none; border-bottom-color: var(--accent); }
   fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -212,6 +219,9 @@
       const form = h('form', { novalidate: true }, h('label', { class: 'lbl', for: 'vpr-code', text: 'Session code' }), input);
       form.style.display = 'grid';
       form.style.gap = '14px';
+      // A PC we already know skips the choice: it is set up for next time.
+      const choice = keep.get() ? null : modeChoice();
+      if (choice) form.append(choice);
       form.append(go, msg);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -220,18 +230,31 @@
         go.disabled = true;
         msg.className = 'msg';
         msg.textContent = 'Checking…';
-        await submit(code);
+        const picked = form.querySelector('input[name="vpr-mode"]:checked');
+        await submit(code, picked ? picked.value : 'keep');
       });
       const hours = status && !status.open ? h('p', { class: 'st', text: 'Outside our usual hours, but if we gave you a code you can go ahead.' }) : null;
       render(hours, h('p', { text: `${name()} gives you a 6-digit code on the phone. Enter it here to let ${name()} help you.` }), form);
       input.focus();
     }
 
-    async function submit(code) {
+    /** First visit: help just this once (nothing installed) or set up for next time (installed). */
+    function modeChoice() {
+      const option = (value, title, hint, checked) => {
+        const radio = h('input', { type: 'radio', name: 'vpr-mode', value });
+        radio.checked = checked;
+        return h('label', { class: 'opt' }, radio, h('span', {}, h('b', { text: title }), h('span', { class: 'st', text: hint })));
+      };
+      return h('fieldset', { class: 'modes' }, h('legend', { class: 'lbl', text: 'How often will you need help?' }),
+        option('once', 'Just this once', 'Nothing stays on your PC.', true),
+        option('keep', 'Set up for next time', `${app()} stays installed. Next time you just open it and type a code.`, false));
+    }
+
+    async function submit(code, mode = 'keep') {
       let res;
       let body = {};
       try {
-        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode: 'keep', keepToken: keep.get() || undefined, lastToken: last.get() || undefined }) });
+        res = await fetch(`${api}/code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, mode, keepToken: keep.get() || undefined, lastToken: last.get() || undefined }) });
         body = await res.json().catch(() => ({}));
       } catch {
         return renderForm(`Can't reach remote support right now. Please ring ${name()}.`);
@@ -241,7 +264,8 @@
       if (out.state === 'open') { keep.set(out.keepToken); return renderReady(out.keepToken); }
       if (out.keepToken) keep.set(out.keepToken);
       if (out.lastToken) last.set(out.lastToken);
-      return renderDownload(out.download, out.keepToken || out.lastToken);
+      if (out.state === 'start') return renderStartApp(out.download, out.keepToken);
+      return renderDownload(out.download, out.keepToken || out.lastToken, Boolean(out.keepToken));
     }
 
     function startDownload(path) {
@@ -274,17 +298,40 @@
       return form;
     }
 
-    function renderDownload(path, token) {
+    const openFile = () => h('li', {}, 'Open the file that just downloaded (', h('b', { text: `${fileName()}--….exe` }), '). If Windows asks, click Run.');
+    const accept = () => h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.');
+
+    function renderDownload(path, token, keepIt = true) {
       startDownload(path);
-      const steps = h('ol', {},
-        h('li', {}, 'Open the file that just downloaded (', h('b', { text: `${fileName()}--….exe` }), '). If Windows asks, click Run.'),
-        h('li', {}, `In ${app()}, click `, h('b', { text: 'Install' }), '. You only do this once: next time you just type the code.'),
-        h('li', {}, `If ${app()} says the service is not running, click it to `, h('b', { text: 'start' }), ' it.'),
-        h('li', {}, 'When ', h('b', { text: name() }), ' connects, click ', h('b', { text: 'Accept' }), '.'));
+      const steps = keepIt
+        ? h('ol', {}, openFile(),
+          h('li', {}, `In ${app()}, click `, h('b', { text: 'Install' }), '. You only do this once.'),
+          h('li', {}, `If ${app()} says the service is not running, click it to `, h('b', { text: 'start' }), ' it.'),
+          accept())
+        : h('ol', {}, openFile(),
+          h('li', {}, 'Leave the window open. You do not need to install anything.'),
+          accept(),
+          h('li', {}, `When we have finished, close ${app()}. You can delete the file from your Downloads.`));
+      const next = keepIt
+        ? h('p', { class: 'st' }, 'Next time: click Start, type ', h('b', { text: app() }), ' and open it, then type your new code here. You can delete the downloaded file once it is installed.')
+        : null;
       render(
-        h('p', { text: 'Your download has started.' }), steps,
+        h('p', { text: 'Your download has started.' }), steps, next,
         h('button', { class: 'link', type: 'button', text: "Download didn't start? Try again", onclick: () => startDownload(path) }),
         token ? idForm(token) : null,
+      );
+    }
+
+    /** Returning client whose installed app is not running: start it from the Start menu, not Downloads. */
+    function renderStartApp(path, token) {
+      render(
+        h('p', {}, h('b', { text: `Welcome back. ${app()} is already on this PC.` })),
+        h('ol', {},
+          h('li', {}, 'Click ', h('b', { text: 'Start' }), ', type ', h('b', { text: app() }), ' and open it.'),
+          h('li', {}, 'Leave it open. ', h('b', { text: name() }), ' will connect in a moment.'),
+          h('li', {}, 'When asked, click ', h('b', { text: 'Accept' }), '.')),
+        idForm(token),
+        h('button', { class: 'link', type: 'button', text: `Can't find ${app()}? Download it again`, onclick: () => renderDownload(path, token, true) }),
       );
     }
 
